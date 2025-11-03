@@ -6,6 +6,8 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.time.LocalDateTime;
+
 /**
  * 用户实体类
  * 对应数据库表：user
@@ -48,6 +50,13 @@ public class User {
     @TableField("role")
     @Schema(description = "用户角色", example = "STUDENT", allowableValues = {"STUDENT", "ADMIN"})
     private String role;
+    
+    /**
+     * 创建时间
+     */
+    @TableField("create_time")
+    @Schema(description = "创建时间", example = "2023-01-01 12:00:00")
+    private LocalDateTime createTime;
     
 
     

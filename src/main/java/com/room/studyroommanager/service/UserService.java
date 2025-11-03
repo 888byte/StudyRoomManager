@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
 
@@ -59,7 +60,7 @@ public class UserService {
         user.setUsername(registerRequest.getUsername());
         user.setPassword(passwordEncoder.encode(registerRequest.getPassword())); // 加密密码
         user.setRole(registerRequest.getRole());
-
+        user.setCreateTime(LocalDateTime.now());
         
         // 4. 保存用户
         int result = userMapper.insert(user);

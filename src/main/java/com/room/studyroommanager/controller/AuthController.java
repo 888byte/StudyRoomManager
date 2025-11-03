@@ -158,6 +158,7 @@ public class AuthController {
         data.put("userId", user.getId());
         data.put("username", user.getUsername());
         data.put("role", user.getRole());
+        data.put("createTime", user.getCreateTime());
         
         
         log.info("获取用户信息成功，用户名: {}, 角色: {}", user.getUsername(), user.getRole());

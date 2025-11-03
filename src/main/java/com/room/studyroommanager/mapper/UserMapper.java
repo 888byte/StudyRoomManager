@@ -21,7 +21,7 @@ public interface UserMapper extends BaseMapper<User> {
      * @param username 用户名
      * @return 用户实体，如果不存在则返回 null
      */
-    @Select("SELECT id, username, password, role " +
+    @Select("SELECT id, username, password, role, create_time " +
             "FROM user " +
             "WHERE username = #{username}")
     User findByUsername(String username);
