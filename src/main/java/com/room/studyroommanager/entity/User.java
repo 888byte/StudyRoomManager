@@ -6,8 +6,6 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-import java.time.LocalDateTime;
-
 /**
  * 用户实体类
  * 对应数据库表：user
@@ -51,22 +49,7 @@ public class User {
     @Schema(description = "用户角色", example = "STUDENT", allowableValues = {"STUDENT", "ADMIN"})
     private String role;
     
-    /**
-     * 创建时间
-     */
-    @TableField(value = "create_time", fill = FieldFill.INSERT)
-    @Schema(description = "创建时间", example = "2024-01-01 12:00:00")
-    private LocalDateTime createTime;
-    
-    /**
-     * 逻辑删除标志
-     * 0: 未删除
-     * 1: 已删除
-     */
-    @TableLogic
-    @TableField("deleted")
-    @Schema(description = "删除标志", example = "0")
-    private Boolean deleted;
+
     
     /**
      * 用户角色枚举

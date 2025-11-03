@@ -64,7 +64,7 @@ public class AuthController {
         data.put("userId", user.getId());
         data.put("username", user.getUsername());
         data.put("role", user.getRole());
-        data.put("createTime", user.getCreateTime());
+
         
         log.info("用户注册成功，用户ID: {}, 用户名: {}", user.getId(), user.getUsername());
         return Result.success("注册成功", data);
@@ -158,7 +158,7 @@ public class AuthController {
         data.put("userId", user.getId());
         data.put("username", user.getUsername());
         data.put("role", user.getRole());
-        data.put("createTime", user.getCreateTime());
+        
         
         log.info("获取用户信息成功，用户名: {}, 角色: {}", user.getUsername(), user.getRole());
         return Result.success("获取成功", data);

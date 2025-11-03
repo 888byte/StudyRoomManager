@@ -21,9 +21,9 @@ public interface UserMapper extends BaseMapper<User> {
      * @param username 用户名
      * @return 用户实体，如果不存在则返回 null
      */
-    @Select("SELECT id, username, password, role, create_time, deleted " +
+    @Select("SELECT id, username, password, role " +
             "FROM user " +
-            "WHERE username = #{username} AND deleted = 0")
+            "WHERE username = #{username}")
     User findByUsername(String username);
     
     /**
@@ -33,6 +33,6 @@ public interface UserMapper extends BaseMapper<User> {
      * @param username 用户名
      * @return 存在返回 true，不存在返回 false
      */
-    @Select("SELECT COUNT(*) > 0 FROM user WHERE username = #{username} AND deleted = 0")
+    @Select("SELECT COUNT(*) > 0 FROM user WHERE username = #{username}")
     boolean existsByUsername(String username);
 }
