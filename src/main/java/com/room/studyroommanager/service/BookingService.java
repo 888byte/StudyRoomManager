@@ -66,13 +66,6 @@ public class BookingService {
     }
 
     /**
-     * 根据ID查询预约
-     */
-    public Booking getBookingById(Long bookingId) {
-        return bookingMapper.findById(bookingId);
-    }
-
-    /**
      * 取消预约（仅限本人且状态为 PENDING）
      */
     @Transactional

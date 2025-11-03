@@ -2,10 +2,7 @@ package com.room.studyroommanager.controller;
 
 import com.room.studyroommanager.common.Result;
 import com.room.studyroommanager.entity.Booking;
-import com.room.studyroommanager.entity.Room;
 import com.room.studyroommanager.service.BookingService;
-import com.room.studyroommanager.service.RoomService;
-import com.room.studyroommanager.service.OperationLogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -13,7 +10,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -42,12 +38,6 @@ public class BookingController {
 
     private final BookingService bookingService;
     
-    @Autowired
-    private OperationLogService operationLogService;
-    
-    @Autowired
-    private RoomService roomService;
-
     /**
      * 学生预约房间
      * 
@@ -80,24 +70,11 @@ public class BookingController {
                     bookingRequest.getEndTime()
             );
 
-            // 获取房间信息用于日志记录
-            Room room = roomService.getRoomById(bookingRequest.getRoomId());
-            String roomName = room != null ? room.getName() : "未知房间";
-
-            // 记录预约创建日志
-            operationLogService.recordBookingCreateLog(userId, roomName, 
-                    bookingRequest.getStartTime(), bookingRequest.getEndTime());
-
             Map<String, Object> data = convertBookingToMap(booking);
             log.info("预约创建成功，预约ID: {}", booking.getId());
             return Result.success("预约成功", data);
 
         } catch (RuntimeException e) {
-            // 记录预约创建失败日志
-            operationLogService.recordLog(userId, "BOOKING_CREATE_FAILED", 
-                String.format("用户预约失败，房间ID: %d, 错误: %s", 
-                    bookingRequest.getRoomId(), e.getMessage()));
-            
             log.error("预约创建失败，用户ID: {}, 错误信息: {}", userId, e.getMessage());
             return Result.error(e.getMessage());
         }
@@ -161,33 +138,10 @@ public class BookingController {
         log.info("收到取消预约请求，预约ID: {}, 用户ID: {}", bookingId, userId);
 
         try {
-            // 获取预约信息用于日志记录
-            Booking booking = bookingService.getBookingById(bookingId);
-            Room room = null;
-            String roomName = "未知房间";
-            if (booking != null) {
-                room = roomService.getRoomById(booking.getRoomId());
-                roomName = room != null ? room.getName() : "未知房间";
-            }
-
             bookingService.cancelBooking(bookingId, userId);
-            
-            // 记录预约取消日志
-            if (booking != null) {
-                operationLogService.recordBookingCancelLog(userId, roomName, 
-                        booking.getStartTime(), booking.getEndTime());
-            } else {
-                operationLogService.recordLog(userId, "BOOKING_CANCEL", 
-                    String.format("用户取消预约，预约ID: %d", bookingId));
-            }
-            
             log.info("预约取消成功，预约ID: {}", bookingId);
             return Result.success("预约已取消");
         } catch (RuntimeException e) {
-            // 记录预约取消失败日志
-            operationLogService.recordLog(userId, "BOOKING_CANCEL_FAILED", 
-                String.format("用户取消预约失败，预约ID: %d, 错误: %s", bookingId, e.getMessage()));
-            
             log.error("预约取消失败，预约ID: {}, 错误信息: {}", bookingId, e.getMessage());
             return Result.error(e.getMessage());
         }
