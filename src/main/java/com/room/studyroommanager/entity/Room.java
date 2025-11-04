@@ -34,6 +34,13 @@ public class Room {
     private Integer capacity;
 
     /**
+     * 剩余座位数量
+     */
+    @Schema(description = "剩余座位数量")
+    @TableField("unused")
+    private Integer unused;
+
+    /**
      * 自习室状态：可用、维护中
      */
     @Schema(description = "自习室状态")
@@ -84,6 +91,14 @@ public class Room {
         this.capacity = capacity;
     }
 
+    public Integer getUnused() {
+        return unused;
+    }
+
+    public void setUnused(Integer unused) {
+        this.unused = unused;
+    }
+
     public String getStatus() {
         return status;
     }
@@ -108,6 +123,7 @@ public class Room {
                 "id=" + id +
                 ", name='" + name + '\'' +
                 ", capacity=" + capacity +
+                ", unused=" + unused +
                 ", status='" + status + '\'' +
                 ", location='" + location + '\'' +
                 '}';

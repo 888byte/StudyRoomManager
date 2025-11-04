@@ -2,6 +2,7 @@ package com.room.studyroommanager.service;
 
 import com.room.studyroommanager.entity.Booking;
 import com.room.studyroommanager.mapper.BookingMapper;
+import com.room.studyroommanager.service.RoomService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import java.util.List;
 public class BookingService {
 
     private final BookingMapper bookingMapper;
+    private final RoomService roomService;
 
     /**
      * 创建预约（包含冲突检测）
@@ -44,13 +46,25 @@ public class BookingService {
             throw new RuntimeException("预约失败：该时间段已被占用");
         }
 
-        // 构建预约实体（status 直接存储为字符串，与数据库一致）
+        // 校验房间可用状态
+        if (!roomService.isRoomAvailableForBooking(roomId)) {
+            throw new RuntimeException("预约失败：自习室不可用");
+        }
+
+        // 尝试占用一个座位（减少剩余座位）
+        boolean seatTaken = roomService.decreaseUnused(roomId, 1);
+        if (!seatTaken) {
+            throw new RuntimeException("预约失败：无剩余座位");
+        }
+
+        // 构建预约实体（status 按数据库中文枚举存储：预约中/已取消/已结束）
         Booking booking = new Booking();
         booking.setUserId(userId);
         booking.setRoomId(roomId);
         booking.setStartTime(startTime);
         booking.setEndTime(endTime);
-        booking.setStatus(Booking.BookingStatus.PENDING.name());
+        // 统一使用中文状态写库以匹配数据库设计
+        booking.setStatus("预约中");
         booking.setCreateTime(LocalDateTime.now());
 
         // 插入数据库
@@ -77,11 +91,15 @@ public class BookingService {
         if (!booking.getUserId().equals(userId)) {
             throw new RuntimeException("无权限取消该预约");
         }
-        if (!Booking.BookingStatus.PENDING.name().equals(booking.getStatus())) {
+        // 仅当状态为 预约中 时可取消
+        if (!"预约中".equals(booking.getStatus())) {
             throw new RuntimeException("仅能取消预约中记录");
         }
 
-        bookingMapper.updateStatus(bookingId, Booking.BookingStatus.CANCELLED.name());
+        // 先更新预约状态
+        bookingMapper.updateStatus(bookingId, "已取消");
+        // 释放一个座位（增加剩余座位）
+        roomService.increaseUnused(booking.getRoomId(), 1);
     }
 
     /**
@@ -91,4 +109,3 @@ public class BookingService {
         return bookingMapper.findAll();
     }
 }
-

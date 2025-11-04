@@ -50,9 +50,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // 1. 从请求头中获取 JWT Token
             String jwt = getJwtFromRequest(request);
             
-            // 2. 如果 Token 存在且有效，则设置认证信息
-            if (StringUtils.hasText(jwt) && SecurityContextHolder.getContext().getAuthentication() == null) {
+            // 2. 如果 Token 存在则设置认证信息（不再依赖 SecurityContext 为空）
+            if (StringUtils.hasText(jwt)) {
                 validateTokenAndSetAuthentication(request, jwt);
+            } else {
+                log.debug("请求未包含 Bearer Token，跳过 JWT 验证");
             }
         } catch (Exception e) {
             log.error("JWT 认证过滤器处理异常: {}", e.getMessage(), e);
@@ -128,17 +130,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        
-        // 跳过认证的路径
-        return path.startsWith("/api/auth/login") ||
-               path.startsWith("/api/auth/register") ||
-               path.startsWith("/api/auth/check-username") ||
-               path.startsWith("/swagger-ui") ||
-               path.startsWith("/v3/api-docs") ||
-               path.startsWith("/swagger-resources") ||
-               path.startsWith("/webjars") ||
-               path.equals("/favicon.ico") ||
-               path.equals("/error");
+        String path = request.getServletPath();
+        String method = request.getMethod();
+        // 预检请求直接放行
+        if ("OPTIONS".equalsIgnoreCase(method)) {
+            return true;
+        }
+        // 公开认证接口：登录、注册、用户名检查
+        if ("/auth/login".equals(path) || "/auth/register".equals(path) || "/auth/check-username".equals(path)) {
+            return true;
+        }
+        // 文档与开放资源
+        if (path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs") || "/doc.html".equals(path)) {
+            return true;
+        }
+        // 静态资源常见放行
+        if (path.startsWith("/webjars/") || "/favicon.ico".equals(path) || "/error".equals(path)) {
+            return true;
+        }
+        // 其他路径需要过滤
+        return false;
     }
 }

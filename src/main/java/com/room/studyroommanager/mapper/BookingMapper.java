@@ -17,8 +17,9 @@ public interface BookingMapper extends BaseMapper<Booking> {
      * 统计同一房间在给定时间范围内的冲突预约数量（仅计算 PENDING 状态）
      * 时间重叠条件：new.start < existing.end AND new.end > existing.start
      */
+    // 仅统计 PENDING 状态的记录以判断时间冲突
     @Select("SELECT COUNT(1) FROM booking " +
-            "WHERE room_id = #{roomId} AND status = 'PENDING' " +
+            "WHERE room_id = #{roomId} AND status = '预约中' " +
             "AND start_time < #{endTime} AND end_time > #{startTime}")
     int countConflicts(@Param("roomId") Long roomId,
                        @Param("startTime") LocalDateTime startTime,
@@ -51,4 +52,3 @@ public interface BookingMapper extends BaseMapper<Booking> {
     @Update("UPDATE booking SET status = #{status} WHERE id = #{id}")
     int updateStatus(@Param("id") Long id, @Param("status") String status);
 }
-

@@ -57,10 +57,10 @@ public class Booking {
     private LocalDateTime endTime;
 
     /**
-     * 状态（varchar），取值：PENDING/ CANCELLED/ FINISHED
+     * 状态（varchar），取值：预约中 / 已取消 / 已结束
      */
     @TableField("status")
-    @Schema(description = "预约状态", example = "PENDING")
+    @Schema(description = "预约状态", example = "预约中")
     private String status;
 
     /**

@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.room.studyroommanager.common.Result;
 import com.room.studyroommanager.entity.Room;
 import com.room.studyroommanager.service.RoomService;
-import com.room.studyroommanager.service.OperationLogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,42 +19,28 @@ import java.util.List;
  * @since 2024-11-02
  */
 @RestController
-@RequestMapping("/api/room")
+@RequestMapping("/room")
 @Tag(name = "自习室管理", description = "自习室相关接口")
 public class RoomController {
 
     @Autowired
     private RoomService roomService;
-    
-    @Autowired
-    private OperationLogService operationLogService;
 
     /**
      * 新增自习室（管理员）
      */
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "添加自习室", description = "管理员添加新的自习室")
-    public Result<String> addRoom(
-            @RequestBody Room room,
-            @Parameter(description = "用户ID", hidden = true)
-            @RequestAttribute("userId") Long userId) {
+    @Operation(summary = "新增自习室", description = "管理员新增自习室")
+    public Result<String> addRoom(@RequestBody Room room) {
         try {
             boolean success = roomService.addRoom(room);
             if (success) {
-                // 记录房间添加日志
-                operationLogService.recordRoomManageLog(userId, "ROOM_CREATE", room.getName(),
-                    String.format("容量: %d, 位置: %s", room.getCapacity(), room.getLocation()));
-                
                 return Result.success("自习室添加成功");
             } else {
                 return Result.error("自习室添加失败");
             }
         } catch (IllegalArgumentException e) {
-            // 记录房间添加失败日志
-            operationLogService.recordRoomManageLog(userId, "ROOM_CREATE_FAILED", room.getName(),
-                String.format("错误: %s", e.getMessage()));
-            
             return Result.error(e.getMessage());
         } catch (Exception e) {
             return Result.error("系统异常，请稍后重试");
@@ -70,26 +55,16 @@ public class RoomController {
     @Operation(summary = "修改自习室信息", description = "管理员修改自习室信息")
     public Result<String> updateRoom(
             @Parameter(description = "自习室ID") @PathVariable Long id,
-            @RequestBody Room room,
-            @Parameter(description = "用户ID", hidden = true)
-            @RequestAttribute("userId") Long userId) {
+            @RequestBody Room room) {
         try {
             room.setId(id);
             boolean success = roomService.updateRoom(room);
             if (success) {
-                // 记录房间修改日志
-                operationLogService.recordRoomManageLog(userId, "ROOM_UPDATE", room.getName(),
-                    String.format("房间ID: %d", id));
-                
                 return Result.success("自习室信息修改成功");
             } else {
                 return Result.error("自习室信息修改失败");
             }
         } catch (IllegalArgumentException e) {
-            // 记录房间修改失败日志
-            operationLogService.recordRoomManageLog(userId, "ROOM_UPDATE_FAILED", room.getName(),
-                String.format("房间ID: %d, 错误: %s", id, e.getMessage()));
-            
             return Result.error(e.getMessage());
         } catch (Exception e) {
             return Result.error("系统异常，请稍后重试");
@@ -103,29 +78,15 @@ public class RoomController {
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "删除自习室", description = "管理员删除自习室")
     public Result<String> deleteRoom(
-            @Parameter(description = "自习室ID") @PathVariable Long id,
-            @Parameter(description = "用户ID", hidden = true)
-            @RequestAttribute("userId") Long userId) {
+            @Parameter(description = "自习室ID") @PathVariable Long id) {
         try {
-            // 获取房间信息用于日志记录
-            Room room = roomService.getRoomById(id);
-            String roomName = room != null ? room.getName() : "未知房间";
-            
             boolean success = roomService.deleteRoom(id);
             if (success) {
-                // 记录房间删除日志
-                operationLogService.recordRoomManageLog(userId, "ROOM_DELETE", roomName,
-                    String.format("房间ID: %d", id));
-                
                 return Result.success("自习室删除成功");
             } else {
                 return Result.error("自习室删除失败");
             }
         } catch (IllegalArgumentException e) {
-            // 记录房间删除失败日志
-            operationLogService.recordRoomManageLog(userId, "ROOM_DELETE_FAILED", "未知房间",
-                String.format("房间ID: %d, 错误: %s", id, e.getMessage()));
-            
             return Result.error(e.getMessage());
         } catch (Exception e) {
             return Result.error("系统异常，请稍后重试");
@@ -176,6 +137,26 @@ public class RoomController {
             return Result.success(page);
         } catch (Exception e) {
             return Result.error("获取自习室列表失败");
+        }
+    }
+
+    /**
+     * 房间筛选（学生/管理员通用）：支持状态与容量范围筛选，默认返回全部。
+     */
+    @GetMapping("/search")
+    @Operation(summary = "房间筛选查询", description = "支持按状态与容量范围筛选，默认显示全部房间")
+    public Result<Page<Room>> searchRooms(
+            @Parameter(description = "当前页") @RequestParam(defaultValue = "1") long current,
+            @Parameter(description = "每页大小") @RequestParam(defaultValue = "10") long size,
+            @Parameter(description = "状态（可用/维护中/已使用）") @RequestParam(required = false) String status,
+            @Parameter(description = "最小容量") @RequestParam(required = false) Integer minCapacity,
+            @Parameter(description = "最大容量") @RequestParam(required = false) Integer maxCapacity,
+            @Parameter(description = "名称模糊") @RequestParam(required = false) String name) {
+        try {
+            Page<Room> page = roomService.getRoomsByFilters(current, size, status, minCapacity, maxCapacity, name);
+            return Result.success(page);
+        } catch (Exception e) {
+            return Result.error("筛选自习室失败");
         }
     }
 

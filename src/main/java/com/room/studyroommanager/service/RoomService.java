@@ -64,6 +64,22 @@ public interface RoomService extends IService<Room> {
     Page<Room> getAllRoomsPage(long current, long size);
 
     /**
+     * 按条件筛选房间（默认返回全部）。
+     * @param current 当前页
+     * @param size 每页大小
+     * @param status 状态（可用/维护中/已使用），可为空
+     * @param minCapacity 最小容量，可为空
+     * @param maxCapacity 最大容量，可为空
+     * @param name 名称模糊匹配，可为空
+     * @return 分页结果
+     */
+    Page<Room> getRoomsByFilters(long current, long size,
+                                 String status,
+                                 Integer minCapacity,
+                                 Integer maxCapacity,
+                                 String name);
+
+    /**
      * 验证自习室是否可用于预约
      * @param roomId 自习室ID
      * @return 是否可用
@@ -106,4 +122,20 @@ public interface RoomService extends IService<Room> {
      * @return 数量
      */
     int countRoomsByStatus(String status);
+
+    /**
+     * 减少剩余座位数量
+     * @param roomId 自习室ID
+     * @param delta 减少数量
+     * @return 是否成功
+     */
+    boolean decreaseUnused(Long roomId, int delta);
+
+    /**
+     * 增加剩余座位数量
+     * @param roomId 自习室ID
+     * @param delta 增加数量
+     * @return 是否成功
+     */
+    boolean increaseUnused(Long roomId, int delta);
 }

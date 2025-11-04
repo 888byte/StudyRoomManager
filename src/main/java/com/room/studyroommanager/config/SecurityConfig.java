@@ -14,6 +14,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.http.HttpMethod;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -72,11 +73,14 @@ public class SecurityConfig {
             
             // 配置请求授权
             .authorizeHttpRequests(authz -> authz
+                // 显式放行所有跨域预检请求，避免 401
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                
                 // 公开接口，无需认证
                 .requestMatchers(
-                    "/api/auth/login",
-                    "/api/auth/register", 
-                    "/api/auth/check-username",
+                    "/auth/login",
+                    "/auth/register", 
+                    "/auth/check-username",
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
                     "/swagger-resources/**",
@@ -86,17 +90,17 @@ public class SecurityConfig {
                 ).permitAll()
                 
                 // 管理员接口，需要 ADMIN 角色
-                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers("/admin/**").hasRole("ADMIN")
                 
                 // 学生接口，需要 STUDENT 角色
-                .requestMatchers("/api/student/**").hasRole("STUDENT")
+                .requestMatchers("/student/**").hasRole("STUDENT")
                 
                 // 其他所有请求都需要认证
                 .anyRequest().authenticated()
             )
             
-            // 添加 JWT 认证过滤器
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            // 添加 JWT 认证过滤器（置于 AnonymousAuthenticationFilter 之前，确保优先设置认证信息）
+            .addFilterBefore(jwtAuthenticationFilter, org.springframework.security.web.authentication.AnonymousAuthenticationFilter.class);
         
         return http.build();
     }

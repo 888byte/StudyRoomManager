@@ -6,14 +6,16 @@ import com.room.studyroommanager.entity.Room;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.SelectProvider;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
+import java.util.Map;
+import java.util.ArrayList;
 
 /**
  * 自习室数据访问层
- * @author System
- * @since 2024-11-02
+ * 说明：该接口负责自习室的数据库访问。已将注解内的 XML 动态 SQL 替换为 SQL 提供器，避免将 <script> / <where> / <if> 标签当作原始 SQL 发送到数据库导致解析错误。
  */
 @Mapper
 public interface RoomMapper extends BaseMapper<Room> {
@@ -22,7 +24,7 @@ public interface RoomMapper extends BaseMapper<Room> {
      * 查询所有可用的自习室
      * @return 可用自习室列表
      */
-    @Select("SELECT id, name, capacity, status, location " +
+    @Select("SELECT id, name, capacity, unused, status, location " +
             "FROM room WHERE status = '可用' ORDER BY name")
     List<Room> selectAvailableRooms();
 
@@ -31,7 +33,7 @@ public interface RoomMapper extends BaseMapper<Room> {
      * @param page 分页参数
      * @return 分页结果
      */
-    @Select("SELECT id, name, capacity, status, location " +
+    @Select("SELECT id, name, capacity, unused, status, location " +
             "FROM room WHERE status = '可用' ORDER BY name")
     Page<Room> selectAvailableRoomsPage(Page<Room> page);
 
@@ -40,7 +42,7 @@ public interface RoomMapper extends BaseMapper<Room> {
      * @param name 自习室名称
      * @return 自习室信息
      */
-    @Select("SELECT id, name, capacity, status, location " +
+    @Select("SELECT id, name, capacity, unused, status, location " +
             "FROM room WHERE name = #{name}")
     Room selectByName(@Param("name") String name);
 
@@ -75,7 +77,7 @@ public interface RoomMapper extends BaseMapper<Room> {
      * @param status 状态
      * @return 自习室列表
      */
-    @Select("SELECT id, name, capacity, status, location " +
+    @Select("SELECT id, name, capacity, unused, status, location " +
             "FROM room WHERE status = #{status} ORDER BY name")
     List<Room> selectByStatus(@Param("status") String status);
 
@@ -92,7 +94,75 @@ public interface RoomMapper extends BaseMapper<Room> {
      * @param page 分页参数
      * @return 分页结果
      */
-    @Select("SELECT id, name, capacity, status, location " +
+    @Select("SELECT id, name, capacity, unused, status, location " +
             "FROM room ORDER BY id DESC")
     Page<Room> selectAllRoomsPage(Page<Room> page);
+
+    /**
+     * 分页按可选条件筛选自习室（默认返回全部）
+     * 可筛选字段：状态、容量范围、名称模糊
+     * 使用 SelectProvider 构建动态 SQL，避免注解内 XML 标签被直接传至数据库。
+     */
+    @SelectProvider(type = RoomSqlProvider.class, method = "selectRoomsByFilters")
+    Page<Room> selectRoomsByFilters(Page<Room> page,
+                                    @Param("status") String status,
+                                    @Param("minCapacity") Integer minCapacity,
+                                    @Param("maxCapacity") Integer maxCapacity,
+                                    @Param("name") String name);
+
+    /**
+     * 减少剩余座位数量（并发安全，保证不小于0）
+     * @param id 自习室ID
+     * @param delta 减少数量
+     * @return 受影响行数
+     */
+    @Update("UPDATE room SET unused = unused - #{delta} WHERE id = #{id} AND unused >= #{delta}")
+    int decreaseUnused(@Param("id") Long id, @Param("delta") int delta);
+
+    /**
+     * 增加剩余座位数量（不超过容量）
+     * @param id 自习室ID
+     * @param delta 增加数量
+     * @return 受影响行数
+     */
+    @Update("UPDATE room SET unused = CASE WHEN unused + #{delta} <= capacity THEN unused + #{delta} ELSE capacity END WHERE id = #{id}")
+    int increaseUnused(@Param("id") Long id, @Param("delta") int delta);
+
+    /**
+     * SQL 提供器：根据传入参数构建动态 SQL
+     */
+    class RoomSqlProvider {
+        @SuppressWarnings("unused")
+        public static String selectRoomsByFilters(Map<String, Object> params) {
+            StringBuilder sql = new StringBuilder();
+            sql.append("SELECT id, name, capacity, unused, status, location FROM room");
+
+            List<String> conditions = new ArrayList<>();
+            Object status = params.get("status");
+            Object minCapacity = params.get("minCapacity");
+            Object maxCapacity = params.get("maxCapacity");
+            Object name = params.get("name");
+
+            if (status != null && !"".equals(status)) {
+                conditions.add("status = #{status}");
+            }
+            if (minCapacity != null) {
+                conditions.add("capacity >= #{minCapacity}");
+            }
+            if (maxCapacity != null) {
+                conditions.add("capacity <= #{maxCapacity}");
+            }
+            if (name != null && !"".equals(name)) {
+                conditions.add("name LIKE CONCAT('%', #{name}, '%')");
+            }
+
+            if (!conditions.isEmpty()) {
+                sql.append(" WHERE ").append(String.join(" AND ", conditions));
+            }
+
+            sql.append(" ORDER BY id DESC");
+            return sql.toString();
+        }
+    }
+
 }

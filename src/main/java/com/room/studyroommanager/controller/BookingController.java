@@ -30,14 +30,14 @@ import java.util.HashMap;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/booking")
+@RequestMapping("/booking")
 @RequiredArgsConstructor
 @Validated
 @Tag(name = "预约管理", description = "自习室预约相关接口")
 public class BookingController {
 
     private final BookingService bookingService;
-    
+
     /**
      * 学生预约房间
      * 

@@ -44,7 +44,16 @@ public class RoomServiceImpl extends ServiceImpl<RoomMapper, Room> implements Ro
         if (!StringUtils.hasText(room.getStatus())) {
             room.setStatus(Room.Status.AVAILABLE);
         }
-        
+        // 设置剩余座位默认值与边界
+        if (room.getUnused() == null) {
+            room.setUnused(room.getCapacity());
+        }
+        if (room.getUnused() < 0) {
+            room.setUnused(0);
+        }
+        if (room.getCapacity() != null && room.getUnused() != null && room.getUnused() > room.getCapacity()) {
+            room.setUnused(room.getCapacity());
+        }
 
         
         return roomMapper.insert(room) > 0;
@@ -73,7 +82,15 @@ public class RoomServiceImpl extends ServiceImpl<RoomMapper, Room> implements Ro
         if (roomMapper.countByNameExcludeId(room.getName(), room.getId()) > 0) {
             throw new IllegalArgumentException("自习室名称已存在");
         }
-        
+        // 确保剩余座位不超过容量且不为负数
+        if (room.getUnused() != null) {
+            if (room.getUnused() < 0) {
+                room.setUnused(0);
+            }
+            if (room.getCapacity() != null && room.getUnused() > room.getCapacity()) {
+                room.setUnused(room.getCapacity());
+            }
+        }
 
         return roomMapper.updateById(room) > 0;
     }
@@ -126,6 +143,17 @@ public class RoomServiceImpl extends ServiceImpl<RoomMapper, Room> implements Ro
     }
 
     @Override
+    public Page<Room> getRoomsByFilters(long current, long size,
+                                        String status,
+                                        Integer minCapacity,
+                                        Integer maxCapacity,
+                                        String name) {
+        Page<Room> page = new Page<>(current, size);
+        // 透传参数，未提供则默认不加筛选，返回全部
+        return roomMapper.selectRoomsByFilters(page, status, minCapacity, maxCapacity, name);
+    }
+
+    @Override
     public boolean isRoomAvailableForBooking(Long roomId) {
         if (roomId == null) {
             return false;
@@ -147,7 +175,9 @@ public class RoomServiceImpl extends ServiceImpl<RoomMapper, Room> implements Ro
         }
         
         // 验证状态值
-        if (!Room.Status.AVAILABLE.equals(status) && !Room.Status.MAINTENANCE.equals(status)) {
+        if (!Room.Status.AVAILABLE.equals(status) && 
+            !Room.Status.MAINTENANCE.equals(status) && 
+            !Room.Status.OCCUPIED.equals(status)) {
             throw new IllegalArgumentException("无效的状态值");
         }
         
@@ -189,5 +219,33 @@ public class RoomServiceImpl extends ServiceImpl<RoomMapper, Room> implements Ro
             return 0;
         }
         return roomMapper.countByStatus(status);
+    }
+
+    /**
+     * 减少剩余座位数量
+     * @param roomId 自习室ID
+     * @param delta 减少数量
+     * @return 是否成功
+     */
+    @Override
+    public boolean decreaseUnused(Long roomId, int delta) {
+        if (roomId == null || delta <= 0) {
+            throw new IllegalArgumentException("参数不合法");
+        }
+        return roomMapper.decreaseUnused(roomId, delta) > 0;
+    }
+
+    /**
+     * 增加剩余座位数量
+     * @param roomId 自习室ID
+     * @param delta 增加数量
+     * @return 是否成功
+     */
+    @Override
+    public boolean increaseUnused(Long roomId, int delta) {
+        if (roomId == null || delta <= 0) {
+            throw new IllegalArgumentException("参数不合法");
+        }
+        return roomMapper.increaseUnused(roomId, delta) > 0;
     }
 }
