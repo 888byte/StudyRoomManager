@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 预约表 Mapper
@@ -51,4 +52,16 @@ public interface BookingMapper extends BaseMapper<Booking> {
      */
     @Update("UPDATE booking SET status = #{status} WHERE id = #{id}")
     int updateStatus(@Param("id") Long id, @Param("status") String status);
+
+    /**
+     * 统计各房间在时间范围内的预约分钟数（排除已取消）
+     * @param start 开始时间
+     * @param end 结束时间
+     * @return List<Map>，键：room_id, minutes
+     */
+    @Select("SELECT room_id AS room_id, SUM(TIMESTAMPDIFF(MINUTE, start_time, end_time)) AS minutes " +
+            "FROM booking WHERE status <> '已取消' AND start_time >= #{start} AND end_time <= #{end} " +
+            "GROUP BY room_id")
+    List<Map<String, Object>> selectRoomUsageMinutes(@Param("start") LocalDateTime start,
+                                                     @Param("end") LocalDateTime end);
 }

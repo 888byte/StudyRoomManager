@@ -35,4 +35,11 @@ public interface UserMapper extends BaseMapper<User> {
      */
     @Select("SELECT COUNT(*) > 0 FROM user WHERE username = #{username}")
     boolean existsByUsername(String username);
+
+    /**
+     * 查询全部用户的基础信息（不包含密码）
+     * 字段：id, username, role, create_time
+     */
+    @Select("SELECT id, username, role, create_time FROM user ORDER BY id DESC")
+    java.util.List<User> selectAllBasic();
 }

@@ -184,4 +184,13 @@ public class UserService {
     public boolean isStudent(Long userId) {
         return hasRole(userId, "STUDENT");
     }
+
+    /**
+     * 查询全部用户基础信息（管理员用于前端映射用户名）
+     * 字段严格来源于 user 表：id、username、role、create_time
+     */
+    public java.util.List<User> listAllBasic() {
+        log.info("管理员查询全部用户基础信息用于映射");
+        return userMapper.selectAllBasic();
+    }
 }

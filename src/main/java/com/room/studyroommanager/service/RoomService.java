@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 自习室服务接口
  * @author System
- * @since 2024-11-02
+ * @since 2025-11-02
  */
 public interface RoomService extends IService<Room> {
 

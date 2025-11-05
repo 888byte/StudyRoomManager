@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.room.studyroommanager.common.Result;
 import com.room.studyroommanager.entity.Room;
 import com.room.studyroommanager.service.RoomService;
+import com.room.studyroommanager.service.OperationLogService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,16 +27,23 @@ public class RoomController {
     @Autowired
     private RoomService roomService;
 
+    @Autowired
+    private OperationLogService operationLogService;
+
     /**
      * 新增自习室（管理员）
      */
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "新增自习室", description = "管理员新增自习室")
-    public Result<String> addRoom(@RequestBody Room room) {
+    public Result<String> addRoom(@RequestBody Room room,
+                                  @Parameter(description = "管理员用户ID", hidden = true)
+                                  @RequestAttribute("userId") Long userId) {
         try {
             boolean success = roomService.addRoom(room);
             if (success) {
+                // 写入新增自习室日志（中文文案）
+                operationLogService.logRoomCreated(userId, room.getName());
                 return Result.success("自习室添加成功");
             } else {
                 return Result.error("自习室添加失败");

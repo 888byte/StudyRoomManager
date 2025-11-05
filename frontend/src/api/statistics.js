@@ -21,11 +21,17 @@ export function getSystemStats() {
  * @param {string} params.endDate 结束日期
  * @param {number} params.roomId 自习室ID（可选）
  */
-export function getRoomUsageStats(params) {
+export function getRoomUsageStats(params = {}) {
+  // 兼容前端传入的 startDate/endDate，与后端要求的 start/end 参数名
+  const query = {}
+  if (params) {
+    if (params.start || params.startDate) query.start = params.start || params.startDate
+    if (params.end || params.endDate) query.end = params.end || params.endDate
+  }
   return request({
     url: '/statistics/room-usage',
     method: 'get',
-    params
+    params: query
   })
 }
 

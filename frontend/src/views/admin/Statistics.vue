@@ -47,7 +47,7 @@
       </el-form>
     </el-card>
 
-    <!-- 核心指标卡片 -->
+    <!-- 核心指标卡片（仅保留四个概览） -->
     <el-row :gutter="20" class="metrics-section">
       <el-col :xs="12" :sm="6">
         <el-card class="metric-card total-bookings">
@@ -56,13 +56,8 @@
               <el-icon><Calendar /></el-icon>
             </div>
             <div class="metric-info">
-              <div class="metric-number">{{ metrics.totalBookings }}</div>
-              <div class="metric-label">总预约数</div>
-              <div class="metric-change" :class="{ positive: metrics.bookingGrowth > 0 }">
-                <el-icon v-if="metrics.bookingGrowth > 0"><ArrowUp /></el-icon>
-                <el-icon v-else><ArrowDown /></el-icon>
-                {{ Math.abs(metrics.bookingGrowth) }}%
-              </div>
+              <div class="metric-number">{{ metrics.currentBookings }}</div>
+              <div class="metric-label">当前预约数</div>
             </div>
           </div>
         </el-card>
@@ -75,13 +70,8 @@
               <el-icon><User /></el-icon>
             </div>
             <div class="metric-info">
-              <div class="metric-number">{{ metrics.activeUsers }}</div>
-              <div class="metric-label">活跃用户</div>
-              <div class="metric-change" :class="{ positive: metrics.userGrowth > 0 }">
-                <el-icon v-if="metrics.userGrowth > 0"><ArrowUp /></el-icon>
-                <el-icon v-else><ArrowDown /></el-icon>
-                {{ Math.abs(metrics.userGrowth) }}%
-              </div>
+              <div class="metric-number">{{ metrics.totalUsers }}</div>
+              <div class="metric-label">总用户数</div>
             </div>
           </div>
         </el-card>
@@ -94,13 +84,8 @@
               <el-icon><OfficeBuilding /></el-icon>
             </div>
             <div class="metric-info">
-              <div class="metric-number">{{ metrics.roomUtilization }}%</div>
-              <div class="metric-label">房间利用率</div>
-              <div class="metric-change" :class="{ positive: metrics.utilizationGrowth > 0 }">
-                <el-icon v-if="metrics.utilizationGrowth > 0"><ArrowUp /></el-icon>
-                <el-icon v-else><ArrowDown /></el-icon>
-                {{ Math.abs(metrics.utilizationGrowth) }}%
-              </div>
+              <div class="metric-number">{{ metrics.availableRooms }}</div>
+              <div class="metric-label">可用房间数</div>
             </div>
           </div>
         </el-card>
@@ -113,13 +98,8 @@
               <el-icon><Money /></el-icon>
             </div>
             <div class="metric-info">
-              <div class="metric-number">¥{{ metrics.revenue }}</div>
-              <div class="metric-label">营收</div>
-              <div class="metric-change" :class="{ positive: metrics.revenueGrowth > 0 }">
-                <el-icon v-if="metrics.revenueGrowth > 0"><ArrowUp /></el-icon>
-                <el-icon v-else><ArrowDown /></el-icon>
-                {{ Math.abs(metrics.revenueGrowth) }}%
-              </div>
+              <div class="metric-number">{{ metrics.availableSeats }}</div>
+              <div class="metric-label">可用座位数</div>
             </div>
           </div>
         </el-card>
@@ -128,38 +108,6 @@
 
     <!-- 图表区域 -->
     <el-row :gutter="20" class="charts-section">
-      <!-- 预约趋势图 -->
-      <el-col :xs="24" :lg="12">
-        <el-card class="chart-card">
-          <template #header>
-            <div class="chart-header">
-              <span>预约趋势</span>
-              <el-button-group size="small">
-                <el-button 
-                  :type="bookingTrendType === 'daily' ? 'primary' : ''"
-                  @click="bookingTrendType = 'daily'"
-                >
-                  日
-                </el-button>
-                <el-button 
-                  :type="bookingTrendType === 'weekly' ? 'primary' : ''"
-                  @click="bookingTrendType = 'weekly'"
-                >
-                  周
-                </el-button>
-                <el-button 
-                  :type="bookingTrendType === 'monthly' ? 'primary' : ''"
-                  @click="bookingTrendType = 'monthly'"
-                >
-                  月
-                </el-button>
-              </el-button-group>
-            </div>
-          </template>
-          <div ref="bookingTrendChart" class="chart-container"></div>
-        </el-card>
-      </el-col>
-      
       <!-- 房间使用率图 -->
       <el-col :xs="24" :lg="12">
         <el-card class="chart-card">
@@ -207,9 +155,8 @@
           </template>
           
           <el-table :data="roomStats" stripe style="width: 100%">
-            <el-table-column prop="roomName" label="房间" width="80" />
-            <el-table-column prop="bookingCount" label="预约次数" width="80" />
-            <el-table-column prop="utilizationRate" label="利用率" width="80">
+            <el-table-column prop="roomName" label="房间" width="100" />
+            <el-table-column prop="utilizationRate" label="使用率" width="140">
               <template #default="{ row }">
                 <el-progress 
                   :percentage="row.utilizationRate" 
@@ -219,11 +166,8 @@
                 <span class="rate-text">{{ row.utilizationRate }}%</span>
               </template>
             </el-table-column>
-            <el-table-column prop="revenue" label="营收" width="80">
-              <template #default="{ row }">
-                ¥{{ row.revenue }}
-              </template>
-            </el-table-column>
+            <el-table-column prop="reservedMinutes" label="预约分钟数" width="140" />
+            <el-table-column prop="totalMinutes" label="统计分钟数" width="140" />
           </el-table>
         </el-card>
       </el-col>
@@ -264,48 +208,7 @@
       </el-col>
     </el-row>
 
-    <!-- 实时数据 -->
-    <el-card class="realtime-card">
-      <template #header>
-        <div class="realtime-header">
-          <span>实时数据</span>
-          <el-tag type="success" size="small">
-            <el-icon><CircleCheck /></el-icon>
-            实时更新
-          </el-tag>
-        </div>
-      </template>
-      
-      <el-row :gutter="20">
-        <el-col :xs="12" :sm="6">
-          <div class="realtime-item">
-            <div class="realtime-label">当前在线用户</div>
-            <div class="realtime-value">{{ realtimeData.onlineUsers }}</div>
-          </div>
-        </el-col>
-        
-        <el-col :xs="12" :sm="6">
-          <div class="realtime-item">
-            <div class="realtime-label">正在使用的房间</div>
-            <div class="realtime-value">{{ realtimeData.occupiedRooms }}</div>
-          </div>
-        </el-col>
-        
-        <el-col :xs="12" :sm="6">
-          <div class="realtime-item">
-            <div class="realtime-label">今日新增预约</div>
-            <div class="realtime-value">{{ realtimeData.todayNewBookings }}</div>
-          </div>
-        </el-col>
-        
-        <el-col :xs="12" :sm="6">
-          <div class="realtime-item">
-            <div class="realtime-label">系统负载</div>
-            <div class="realtime-value">{{ realtimeData.systemLoad }}%</div>
-          </div>
-        </el-col>
-      </el-row>
-    </el-card>
+    <!-- 已移除实时数据模块 -->
   </div>
 </template>
 
@@ -317,13 +220,14 @@ import {
   User,
   OfficeBuilding,
   Money,
-  ArrowUp,
-  ArrowDown,
   Refresh,
-  Download,
-  CircleCheck
+  Download
 } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
+import { getRoomUsageStats } from '@/api/statistics'
+import { getBookingList } from '@/api/booking'
+import { getUserSimpleList } from '@/api/user'
+import { countRoomsByStatus, getRoomList, getRoomsByStatus } from '@/api/room'
 
 /**
  * 管理端统计页面
@@ -333,66 +237,36 @@ import * as echarts from 'echarts'
 // 响应式数据
 const timeRange = ref('month')
 const customDateRange = ref([])
-const bookingTrendType = ref('daily')
 
 // 核心指标
 const metrics = reactive({
-  totalBookings: 1248,
-  bookingGrowth: 12.5,
-  activeUsers: 356,
-  userGrowth: 8.3,
-  roomUtilization: 78,
-  utilizationGrowth: -2.1,
-  revenue: 25680,
-  revenueGrowth: 15.7
+  // 四个概览对应的真实数据
+  currentBookings: 0,   // 当前时间正在进行的预约数
+  totalUsers: 0,        // 用户总数
+  availableRooms: 0,    // 可用房间数
+  availableSeats: 0     // 可用座位总数（sum(room.unused) where status=可用）
 })
 
 // 房间统计数据
-const roomStats = ref([
-  { roomName: 'A101', bookingCount: 156, utilizationRate: 85, revenue: 3120 },
-  { roomName: 'A102', bookingCount: 142, utilizationRate: 78, revenue: 2840 },
-  { roomName: 'B201', bookingCount: 138, utilizationRate: 76, revenue: 2760 },
-  { roomName: 'B202', bookingCount: 125, utilizationRate: 69, revenue: 2500 },
-  { roomName: 'C301', bookingCount: 118, utilizationRate: 65, revenue: 2360 },
-  { roomName: 'C302', bookingCount: 112, utilizationRate: 62, revenue: 2240 },
-  { roomName: 'D401', bookingCount: 98, utilizationRate: 54, revenue: 1960 },
-  { roomName: 'D402', bookingCount: 89, utilizationRate: 49, revenue: 1780 }
-])
+const roomStats = ref([])
 
-// 用户统计数据
-const userStats = ref([
-  { username: '张三', bookingCount: 28, totalHours: 84, cancelRate: 5 },
-  { username: '李四', bookingCount: 25, totalHours: 75, cancelRate: 8 },
-  { username: '王五', bookingCount: 22, totalHours: 66, cancelRate: 12 },
-  { username: '赵六', bookingCount: 20, totalHours: 60, cancelRate: 15 },
-  { username: '钱七', bookingCount: 18, totalHours: 54, cancelRate: 22 },
-  { username: '孙八', bookingCount: 16, totalHours: 48, cancelRate: 18 },
-  { username: '周九', bookingCount: 14, totalHours: 42, cancelRate: 25 },
-  { username: '吴十', bookingCount: 12, totalHours: 36, cancelRate: 30 }
-])
+// 用户统计数据（从数据库计算）
+const userStats = ref([])
 
-// 实时数据
-const realtimeData = reactive({
-  onlineUsers: 45,
-  occupiedRooms: 12,
-  todayNewBookings: 23,
-  systemLoad: 68
-})
+// 已移除实时数据
 
 // 图表引用
-const bookingTrendChart = ref(null)
 const roomUsageChart = ref(null)
 const userActivityChart = ref(null)
 const popularTimeChart = ref(null)
 
 // 图表实例
-let bookingTrendChartInstance = null
 let roomUsageChartInstance = null
 let userActivityChartInstance = null
 let popularTimeChartInstance = null
 
 // 实时数据更新定时器
-let realtimeTimer = null
+// 无实时数据定时器
 
 /**
  * 处理时间范围变化
@@ -414,10 +288,158 @@ const handleCustomDateChange = () => {
 /**
  * 刷新数据
  */
-const refreshData = () => {
+const refreshData = async () => {
+  await Promise.all([
+    loadCoreMetrics(),
+    loadRoomUsageFromApi(),
+    loadUserStatsAndCharts()
+  ])
   ElMessage.success('数据已刷新')
-  // 这里可以调用API重新获取数据
   updateCharts()
+}
+
+// 辅助：日期格式化为 YYYY-MM-DD
+const formatDate = (d) => {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+// 根据筛选值计算统计区间
+const buildDateRange = () => {
+  if (timeRange.value === 'custom' && customDateRange.value?.length === 2) {
+    return { start: customDateRange.value[0], end: customDateRange.value[1] }
+  }
+  const now = new Date()
+  let start, end
+  switch (timeRange.value) {
+    case 'today': {
+      const d = formatDate(now)
+      start = d; end = d
+      break
+    }
+    case 'week': {
+      const day = now.getDay() || 7 // 将周日视为7
+      const monday = new Date(now)
+      monday.setDate(now.getDate() - day + 1)
+      const sunday = new Date(monday)
+      sunday.setDate(monday.getDate() + 6)
+      start = formatDate(monday); end = formatDate(sunday)
+      break
+    }
+    case 'month': {
+      const first = new Date(now.getFullYear(), now.getMonth(), 1)
+      const last = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+      start = formatDate(first); end = formatDate(last)
+      break
+    }
+    case 'quarter': {
+      const q = Math.floor(now.getMonth() / 3) // 0..3
+      const firstMonth = q * 3
+      const first = new Date(now.getFullYear(), firstMonth, 1)
+      const last = new Date(now.getFullYear(), firstMonth + 3, 0)
+      start = formatDate(first); end = formatDate(last)
+      break
+    }
+    case 'year': {
+      const first = new Date(now.getFullYear(), 0, 1)
+      const last = new Date(now.getFullYear(), 11, 31)
+      start = formatDate(first); end = formatDate(last)
+      break
+    }
+    default: {
+      // 默认最近7天
+      const last7 = new Date(now)
+      last7.setDate(now.getDate() - 6)
+      start = formatDate(last7); end = formatDate(now)
+    }
+  }
+  return { start, end }
+}
+
+// 载入房间使用率真实数据
+const loadRoomUsageFromApi = async () => {
+  try {
+    const { start, end } = buildDateRange()
+    const res = await getRoomUsageStats({ start, end })
+    const list = Array.isArray(res) ? res : []
+    roomStats.value = list.map(item => ({
+      roomName: item.room_name,
+      utilizationRate: Math.round((Number(item.usage_rate) || 0) * 100),
+      reservedMinutes: item.reserved_minutes,
+      totalMinutes: item.total_minutes
+    }))
+    // 更新图表数据
+    if (roomUsageChartInstance) {
+      roomUsageChartInstance.setOption({
+        series: [
+          {
+            name: '房间使用率',
+            type: 'pie',
+            radius: '50%',
+            data: roomStats.value.map(r => ({ value: r.utilizationRate, name: r.roomName }))
+          }
+        ]
+      })
+    }
+  } catch (e) {
+    console.error('加载房间使用率失败', e)
+  }
+}
+
+// 载入核心指标真实数据（四个概览）
+const loadCoreMetrics = async () => {
+  try {
+    // 总用户数
+    const users = await getUserSimpleList()
+    metrics.totalUsers = Array.isArray(users) ? users.length : 0
+
+    // 预约列表（用于计算当前进行中的预约数）
+    const bookingRes = await getBookingList({ page: 1, size: 2000 })
+    const records = Array.isArray(bookingRes) ? bookingRes : (bookingRes?.records ?? [])
+    const now = Date.now()
+    const getTime = (val) => {
+      if (!val) return 0
+      // 兼容下划线与驼峰
+      const s = typeof val === 'string' ? val.replace(' ', 'T') : val
+      return new Date(s).getTime()
+    }
+    metrics.currentBookings = records.filter(b => {
+      const start = getTime(b.start_time ?? b.startTime)
+      const end = getTime(b.end_time ?? b.endTime)
+      const status = b.status
+      return status === '预约中' && start <= now && now <= end
+    }).length
+
+    // 可用房间数量（优先专用端点）
+    try {
+      const available = await countRoomsByStatus('可用')
+      const val = Number(available ?? 0)
+      metrics.availableRooms = Number.isFinite(val) ? val : 0
+    } catch (err) {
+      // 回退：分页列表总数
+      const listRes = await getRoomList({ page: 1, size: 1 })
+      const total = listRes?.total ?? 0
+      metrics.availableRooms = Number(total) || 0
+    }
+
+    // 可用座位总数：拉取可用房间列表并累加 unused
+    try {
+      const resp = await getRoomsByStatus('可用')
+      const rooms = Array.isArray(resp) ? resp : []
+      const sum = rooms.reduce((acc, r) => acc + Number(r.unused ?? 0), 0)
+      metrics.availableSeats = sum
+    } catch (err) {
+      // 回退方案：使用筛选接口取第一页，尽力计算
+      const page = await getRoomList({ page: 1, size: 50 })
+      const items = page?.records ?? []
+      const sum = items.filter(r => r.status === '可用').reduce((acc, r) => acc + Number(r.unused ?? 0), 0)
+      metrics.availableSeats = sum
+    }
+  } catch (e) {
+    console.error('加载核心指标失败', e)
+  }
 }
 
 /**
@@ -441,65 +463,7 @@ const exportUserStats = () => {
   ElMessage.info('用户统计导出功能开发中...')
 }
 
-/**
- * 初始化预约趋势图
- */
-const initBookingTrendChart = () => {
-  if (!bookingTrendChart.value) return
-  
-  bookingTrendChartInstance = echarts.init(bookingTrendChart.value)
-  
-  const option = {
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: {
-        type: 'cross'
-      }
-    },
-    legend: {
-      data: ['预约数', '完成数', '取消数']
-    },
-    grid: {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      containLabel: true
-    },
-    xAxis: {
-      type: 'category',
-      boundaryGap: false,
-      data: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
-    },
-    yAxis: {
-      type: 'value'
-    },
-    series: [
-      {
-        name: '预约数',
-        type: 'line',
-        stack: 'Total',
-        smooth: true,
-        data: [120, 132, 101, 134, 90, 230, 210, 182, 191, 234, 290, 330]
-      },
-      {
-        name: '完成数',
-        type: 'line',
-        stack: 'Total',
-        smooth: true,
-        data: [110, 125, 95, 128, 85, 220, 200, 175, 185, 225, 280, 315]
-      },
-      {
-        name: '取消数',
-        type: 'line',
-        stack: 'Total',
-        smooth: true,
-        data: [10, 7, 6, 6, 5, 10, 10, 7, 6, 9, 10, 15]
-      }
-    ]
-  }
-  
-  bookingTrendChartInstance.setOption(option)
-}
+// 已移除预约趋势图相关逻辑
 
 /**
  * 初始化房间使用率图
@@ -522,16 +486,7 @@ const initRoomUsageChart = () => {
         name: '房间使用率',
         type: 'pie',
         radius: '50%',
-        data: [
-          { value: 85, name: 'A101' },
-          { value: 78, name: 'A102' },
-          { value: 76, name: 'B201' },
-          { value: 69, name: 'B202' },
-          { value: 65, name: 'C301' },
-          { value: 62, name: 'C302' },
-          { value: 54, name: 'D401' },
-          { value: 49, name: 'D402' }
-        ],
+        data: [],
         emphasis: {
           itemStyle: {
             shadowBlur: 10,
@@ -578,7 +533,7 @@ const initUserActivityChart = () => {
       {
         name: '活跃用户数',
         type: 'bar',
-        data: [45, 52, 48, 61, 55, 38, 42],
+        data: [0, 0, 0, 0, 0, 0, 0], // 初始化，后续用真实数据覆盖
         itemStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
             { offset: 0, color: '#83bff6' },
@@ -625,7 +580,7 @@ const initPopularTimeChart = () => {
       {
         name: '预约数量',
         type: 'bar',
-        data: [12, 25, 35, 42, 28, 15, 38, 45, 52, 48, 35, 28, 22, 18],
+        data: [], // 初始化，后续用真实数据覆盖
         itemStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
             { offset: 0, color: '#ffecd2' },
@@ -645,9 +600,6 @@ const initPopularTimeChart = () => {
  */
 const updateCharts = () => {
   nextTick(() => {
-    if (bookingTrendChartInstance) {
-      bookingTrendChartInstance.resize()
-    }
     if (roomUsageChartInstance) {
       roomUsageChartInstance.resize()
     }
@@ -663,23 +615,76 @@ const updateCharts = () => {
 /**
  * 启动实时数据更新
  */
-const startRealtimeUpdate = () => {
-  realtimeTimer = setInterval(() => {
-    // 模拟实时数据变化
-    realtimeData.onlineUsers = Math.floor(Math.random() * 20) + 35
-    realtimeData.occupiedRooms = Math.floor(Math.random() * 8) + 8
-    realtimeData.todayNewBookings = Math.floor(Math.random() * 10) + 20
-    realtimeData.systemLoad = Math.floor(Math.random() * 30) + 50
-  }, 5000) // 每5秒更新一次
-}
+// 无实时数据更新
 
 /**
  * 停止实时数据更新
  */
-const stopRealtimeUpdate = () => {
-  if (realtimeTimer) {
-    clearInterval(realtimeTimer)
-    realtimeTimer = null
+// 无实时数据更新
+
+// 从预约记录与用户表构建用户统计与图表数据
+const loadUserStatsAndCharts = async () => {
+  try {
+    const { start, end } = buildDateRange()
+    // 获取用户映射
+    const users = await getUserSimpleList()
+    const userMap = new Map((users || []).map(u => [u.id, u.username]))
+    // 获取预约记录（按时间范围）
+    const bookingRes = await getBookingList({ page: 1, size: 5000, startDate: start, endDate: end })
+    const bookings = Array.isArray(bookingRes) ? bookingRes : (bookingRes?.records ?? [])
+
+    // 用户统计：按用户聚合
+    const agg = new Map()
+    const toTime = (v) => new Date((v || '').replace(' ', 'T')).getTime()
+    bookings.forEach(b => {
+      const uid = b.user_id ?? b.userId
+      const startT = toTime(b.start_time ?? b.startTime)
+      const endT = toTime(b.end_time ?? b.endTime)
+      const status = b.status
+      const durationHours = Math.max(0, (endT - startT) / (1000 * 60 * 60))
+      const rec = agg.get(uid) || { booking: 0, cancel: 0, hours: 0 }
+      rec.booking += 1
+      if (status === '已取消') rec.cancel += 1
+      rec.hours += durationHours
+      agg.set(uid, rec)
+    })
+    userStats.value = Array.from(agg.entries()).map(([uid, v]) => ({
+      username: userMap.get(uid) || `用户${uid}`,
+      bookingCount: v.booking,
+      totalHours: Math.round(v.hours),
+      cancelRate: v.booking ? Math.round((v.cancel / v.booking) * 100) : 0
+    })).sort((a, b) => b.bookingCount - a.bookingCount).slice(0, 50)
+
+    // 用户活跃度：统计每周七天的去重活跃用户数
+    const dayUsers = Array(7).fill(0).map(() => new Set())
+    bookings.forEach(b => {
+      const startT = toTime(b.start_time ?? b.startTime)
+      const dayIdx = new Date(startT).getDay() // 0..6, 周日=0
+      const idx = dayIdx === 0 ? 6 : dayIdx - 1
+      dayUsers[idx].add(b.user_id ?? b.userId)
+    })
+    const activityData = dayUsers.map(set => set.size)
+    if (userActivityChartInstance) {
+      userActivityChartInstance.setOption({ series: [{ data: activityData }] })
+    }
+
+    // 热门时段：统计 08:00-21:00 每小时的预约数量
+    const hours = []
+    for (let h = 8; h <= 21; h++) hours.push(`${String(h).padStart(2, '0')}:00`)
+    const hourCounts = Array(hours.length).fill(0)
+    bookings.forEach(b => {
+      const start = new Date((b.start_time ?? b.startTime).replace(' ', 'T'))
+      const h = start.getHours()
+      if (h >= 8 && h <= 21) hourCounts[h - 8] += 1
+    })
+    if (popularTimeChartInstance) {
+      popularTimeChartInstance.setOption({
+        xAxis: { data: hours },
+        series: [{ data: hourCounts }]
+      })
+    }
+  } catch (e) {
+    console.error('加载用户统计与图表失败', e)
   }
 }
 
@@ -688,7 +693,6 @@ const stopRealtimeUpdate = () => {
  */
 onMounted(() => {
   nextTick(() => {
-    initBookingTrendChart()
     initRoomUsageChart()
     initUserActivityChart()
     initPopularTimeChart()
@@ -696,8 +700,10 @@ onMounted(() => {
     // 监听窗口大小变化
     window.addEventListener('resize', updateCharts)
     
-    // 启动实时数据更新
-    startRealtimeUpdate()
+    // 加载真实数据
+    loadCoreMetrics()
+    loadRoomUsageFromApi()
+    loadUserStatsAndCharts()
   })
 })
 
@@ -706,9 +712,6 @@ onMounted(() => {
  */
 onUnmounted(() => {
   // 销毁图表实例
-  if (bookingTrendChartInstance) {
-    bookingTrendChartInstance.dispose()
-  }
   if (roomUsageChartInstance) {
     roomUsageChartInstance.dispose()
   }
@@ -721,9 +724,7 @@ onUnmounted(() => {
   
   // 移除事件监听
   window.removeEventListener('resize', updateCharts)
-  
-  // 停止实时数据更新
-  stopRealtimeUpdate()
+  // 无实时数据更新
 })
 </script>
 

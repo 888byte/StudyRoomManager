@@ -164,8 +164,9 @@ public class RoomServiceImpl extends ServiceImpl<RoomMapper, Room> implements Ro
             return false;
         }
         
-        // 检查自习室状态是否为"可用"
-        return Room.Status.AVAILABLE.equals(room.getStatus());
+        // 检查自习室状态是否为"可用"且存在剩余座位
+        Integer unused = room.getUnused();
+        return Room.Status.AVAILABLE.equals(room.getStatus()) && unused != null && unused > 0;
     }
 
     @Override

@@ -105,9 +105,10 @@ const activeMenu = computed(() => route.path)
 
 /**
  * 处理菜单选择
+ * 直接按 index 进行路由跳转，确保菜单点击生效
  */
 const handleMenuSelect = (index) => {
-  console.log('选择菜单:', index)
+  router.push(index)
 }
 
 /**

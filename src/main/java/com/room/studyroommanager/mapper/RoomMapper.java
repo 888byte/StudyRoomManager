@@ -90,6 +90,13 @@ public interface RoomMapper extends BaseMapper<Room> {
     int countByStatus(@Param("status") String status);
 
     /**
+     * 查询所有房间的ID与名称（用于统计）
+     * @return [{id, name}...]
+     */
+    @Select("SELECT id, name FROM room")
+    List<Map<String, Object>> selectAllIdAndName();
+
+    /**
      * 分页查询所有自习室（管理员用）
      * @param page 分页参数
      * @return 分页结果

@@ -1,6 +1,8 @@
 package com.room.studyroommanager.service;
 
 import com.room.studyroommanager.entity.Booking;
+import com.room.studyroommanager.service.OperationLogService;
+import com.room.studyroommanager.entity.Room; 
 import com.room.studyroommanager.mapper.BookingMapper;
 import com.room.studyroommanager.service.RoomService;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,8 @@ public class BookingService {
 
     private final BookingMapper bookingMapper;
     private final RoomService roomService;
+    private final UserService userService;
+    private final OperationLogService operationLogService;
 
     /**
      * 创建预约（包含冲突检测）
@@ -40,10 +44,15 @@ public class BookingService {
             throw new RuntimeException("预约时间不合法：结束时间必须晚于开始时间");
         }
 
-        // 冲突检测：同一房间，时间段重叠禁止预约
-        int conflicts = bookingMapper.countConflicts(roomId, startTime, endTime);
-        if (conflicts > 0) {
-            throw new RuntimeException("预约失败：该时间段已被占用");
+        // 冲突检测：同一房间，时间段重叠的预约数量
+        // 修改为容量控制：允许重叠，只要未超过房间容量
+        int overlaps = bookingMapper.countConflicts(roomId, startTime, endTime);
+        Room room = roomService.getRoomById(roomId);
+        if (room == null) {
+            throw new RuntimeException("预约失败：自习室不存在");
+        }
+        if (overlaps >= room.getCapacity()) {
+            throw new RuntimeException("预约失败：该时间段座位已满");
         }
 
         // 校验房间可用状态
@@ -69,6 +78,9 @@ public class BookingService {
 
         // 插入数据库
         bookingMapper.insert(booking);
+        // 写入操作日志（按指定中文文案）
+        String username = userService.findById(userId).getUsername();
+        operationLogService.logBookingCreated(userId, username, room.getName(), startTime, endTime);
         return booking;
     }
 
@@ -100,6 +112,12 @@ public class BookingService {
         bookingMapper.updateStatus(bookingId, "已取消");
         // 释放一个座位（增加剩余座位）
         roomService.increaseUnused(booking.getRoomId(), 1);
+
+        // 写入取消日志（按指定中文文案）
+        String username = userService.findById(userId).getUsername();
+        Room room = roomService.getRoomById(booking.getRoomId());
+        String roomName = room != null ? room.getName() : String.valueOf(booking.getRoomId());
+        operationLogService.logBookingCanceled(userId, username, roomName);
     }
 
     /**

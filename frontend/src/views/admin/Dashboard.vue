@@ -37,8 +37,8 @@
           <el-card class="metric-card">
             <div class="metric-content">
               <div class="metric-info">
-                <div class="metric-number">{{ metrics.activeUsers }}</div>
-                <div class="metric-label">活跃用户</div>
+                <div class="metric-number">{{ metrics.totalUsers }}</div>
+                <div class="metric-label">总用户数</div>
                 <div class="metric-change positive">
                   <el-icon><ArrowUp /></el-icon>
                   +8.3%
@@ -52,8 +52,8 @@
           <el-card class="metric-card">
             <div class="metric-content">
               <div class="metric-info">
-                <div class="metric-number">{{ metrics.roomUtilization }}%</div>
-                <div class="metric-label">房间利用率</div>
+                <div class="metric-number">{{ metrics.availableRooms }}</div>
+                <div class="metric-label">可用房间</div>
                 <div class="metric-change negative">
                   <el-icon><ArrowDown /></el-icon>
                   -2.1%
@@ -67,14 +67,14 @@
           <el-card class="metric-card">
             <div class="metric-content">
               <div class="metric-info">
-                <div class="metric-number">{{ metrics.todayRevenue }}</div>
-                <div class="metric-label">今日收入</div>
+                <div class="metric-number">{{ metrics.currentBookings }}</div>
+                <div class="metric-label">进行中预约</div>
                 <div class="metric-change positive">
                   <el-icon><ArrowUp /></el-icon>
                   +15.7%
                 </div>
               </div>
-              <el-icon class="metric-icon revenue"><Money /></el-icon>
+              <el-icon class="metric-icon revenue"><Timer /></el-icon>
             </div>
           </el-card>
         </el-col>
@@ -230,7 +230,7 @@ import {
   Calendar,
   User,
   House,
-  Money,
+  Timer,
   DataAnalysis,
   Document,
   Setting,
@@ -239,6 +239,13 @@ import {
   InfoFilled
 } from '@element-plus/icons-vue'
 
+// 引入后端 API 封装
+import { getBookingList } from '@/api/booking'
+import { countRoomsByStatus, getRoomsByStatus, getRoomList } from '@/api/room'
+import { getUserSimpleList } from '@/api/user'
+import { getRoomUsageStats } from '@/api/statistics'
+import operationLogApi from '@/api/operationLog'
+
 // 响应式数据
 const trendPeriod = ref('7d')
 const trendChartRef = ref()
@@ -246,75 +253,35 @@ const roomStatusChartRef = ref()
 let trendChart = null
 let roomStatusChart = null
 
-// 核心指标
+// 核心指标（真实数据）
 const metrics = reactive({
-  totalBookings: 1256,
-  activeUsers: 89,
-  roomUtilization: 78,
-  todayRevenue: '¥2,580'
+  totalBookings: 0,           // 总预约数
+  totalUsers: 0,              // 总用户数
+  availableRooms: 0,          // 可用房间数
+  currentBookings: 0          // 进行中预约数
 })
 
-// 今日预约
-const todayBookings = ref([
-  {
-    id: 1,
-    roomName: 'A101',
-    username: '张三',
-    startTime: '09:00',
-    endTime: '12:00',
-    status: 'ACTIVE'
-  },
-  {
-    id: 2,
-    roomName: 'B202',
-    username: '李四',
-    startTime: '14:00',
-    endTime: '17:00',
-    status: 'ACTIVE'
-  },
-  {
-    id: 3,
-    roomName: 'C303',
-    username: '王五',
-    startTime: '19:00',
-    endTime: '22:00',
-    status: 'PENDING'
-  }
-])
+// 今日预约（真实数据）
+const todayBookings = ref([])
 
-// 系统通知
-const notifications = ref([
-  {
-    id: 1,
-    type: 'warning',
-    title: '房间维护提醒',
-    description: '房间B202需要进行定期维护',
-    time: '2024-01-15 14:30',
-    read: false
-  },
-  {
-    id: 2,
-    type: 'info',
-    title: '系统更新',
-    description: '系统将于今晚23:00进行更新维护',
-    time: '2024-01-15 10:00',
-    read: false
-  },
-  {
-    id: 3,
-    type: 'success',
-    title: '数据备份完成',
-    description: '今日数据备份已成功完成',
-    time: '2024-01-15 02:00',
-    read: true
-  }
-])
+// 用户与房间映射，用于显示用户名/房间名
+const userMap = ref({})
+const roomMap = ref({})
+
+// 系统通知（来源于操作日志）
+const notifications = ref([])
 
 // 方法
 const refreshData = async () => {
   try {
+    await Promise.all([
+      loadCoreMetrics(),
+      loadTrendData(),
+      loadRoomStatusDistribution(),
+      loadTodayBookings(),
+      loadNotifications()
+    ])
     ElMessage.success('数据刷新成功')
-    // 这里可以重新加载所有数据
   } catch (error) {
     ElMessage.error('数据刷新失败')
   }
@@ -326,116 +293,108 @@ const exportReport = () => {
 
 const initTrendChart = () => {
   if (!trendChartRef.value) return
-  
   trendChart = echarts.init(trendChartRef.value)
-  
-  const option = {
-    tooltip: {
-      trigger: 'axis'
-    },
-    legend: {
-      data: ['预约数', '取消数']
-    },
-    grid: {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      containLabel: true
-    },
-    xAxis: {
-      type: 'category',
-      boundaryGap: false,
-      data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
-    },
-    yAxis: {
-      type: 'value'
-    },
-    series: [
-      {
-        name: '预约数',
-        type: 'line',
-        stack: 'Total',
-        data: [120, 132, 101, 134, 90, 230, 210],
-        smooth: true,
-        itemStyle: {
-          color: '#409eff'
-        }
-      },
-      {
-        name: '取消数',
-        type: 'line',
-        stack: 'Total',
-        data: [20, 18, 15, 23, 12, 35, 28],
-        smooth: true,
-        itemStyle: {
-          color: '#f56c6c'
-        }
+}
+
+// 载入预约趋势（按 create_time 聚合，严格使用表字段）
+const loadTrendData = async () => {
+  try {
+    const list = await getBookingList({ page: 1, size: 2000 })
+    const bookings = Array.isArray(list) ? list : (list?.records ?? [])
+    // 生成时间轴
+    const now = new Date()
+    const period = trendPeriod.value === '30d' ? 30 : (trendPeriod.value === '3m' ? 90 : 7)
+    const days = []
+    for (let i = period - 1; i >= 0; i--) {
+      const d = new Date(now)
+      d.setDate(now.getDate() - i)
+      days.push(`${d.getMonth() + 1}-${String(d.getDate()).padStart(2, '0')}`)
+    }
+    // 聚合：以 create_time 的日期为维度
+    const toDateStr = (t) => {
+      if (!t) return ''
+      const s = typeof t === 'string' ? t.replace(' ', 'T') : t
+      const d = new Date(s)
+      return `${d.getMonth() + 1}-${String(d.getDate()).padStart(2, '0')}`
+    }
+    const createdCount = Object.fromEntries(days.map(d => [d, 0]))
+    const cancelledCount = Object.fromEntries(days.map(d => [d, 0]))
+    bookings.forEach(b => {
+      const d = toDateStr(b.create_time ?? b.createTime)
+      if (d && d in createdCount) {
+        createdCount[d] += 1
+        if (b.status === '已取消') cancelledCount[d] += 1
       }
-    ]
+    })
+    const option = {
+      tooltip: { trigger: 'axis' },
+      legend: { data: ['预约数', '取消数'] },
+      grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+      xAxis: { type: 'category', boundaryGap: false, data: days },
+      yAxis: { type: 'value' },
+      series: [
+        { name: '预约数', type: 'line', smooth: true, itemStyle: { color: '#409eff' }, data: days.map(d => createdCount[d]) },
+        { name: '取消数', type: 'line', smooth: true, itemStyle: { color: '#f56c6c' }, data: days.map(d => cancelledCount[d]) }
+      ]
+    }
+    trendChart?.setOption(option)
+  } catch (e) {
+    console.error('加载预约趋势失败', e)
   }
-  
-  trendChart.setOption(option)
 }
 
 const initRoomStatusChart = () => {
   if (!roomStatusChartRef.value) return
-  
   roomStatusChart = echarts.init(roomStatusChartRef.value)
-  
-  const option = {
-    tooltip: {
-      trigger: 'item'
-    },
-    legend: {
-      orient: 'vertical',
-      left: 'left'
-    },
-    series: [
-      {
-        name: '房间状态',
-        type: 'pie',
-        radius: '50%',
-        data: [
-          { value: 35, name: '可用', itemStyle: { color: '#67c23a' } },
-          { value: 15, name: '使用中', itemStyle: { color: '#409eff' } },
-          { value: 5, name: '维护中', itemStyle: { color: '#e6a23c' } },
-          { value: 2, name: '故障', itemStyle: { color: '#f56c6c' } }
-        ],
-        emphasis: {
-          itemStyle: {
-            shadowBlur: 10,
-            shadowOffsetX: 0,
-            shadowColor: 'rgba(0, 0, 0, 0.5)'
-          }
-        }
-      }
-    ]
-  }
-  
-  roomStatusChart.setOption(option)
 }
 
-const updateTrendChart = () => {
-  // 根据选择的时间段更新图表数据
-  ElMessage.info(`切换到${trendPeriod.value}数据`)
+// 加载房间状态分布（调用后端统计）
+const loadRoomStatusDistribution = async () => {
+  try {
+    const available = Number(await countRoomsByStatus('可用') ?? 0)
+    const used = Number(await countRoomsByStatus('已使用') ?? 0)
+    const maintaining = Number(await countRoomsByStatus('维护中') ?? 0)
+    const option = {
+      tooltip: { trigger: 'item' },
+      legend: { orient: 'vertical', left: 'left' },
+      series: [
+        {
+          name: '房间状态',
+          type: 'pie',
+          radius: '50%',
+          data: [
+            { value: available, name: '可用', itemStyle: { color: '#67c23a' } },
+            { value: used, name: '已使用', itemStyle: { color: '#409eff' } },
+            { value: maintaining, name: '维护中', itemStyle: { color: '#e6a23c' } }
+          ],
+          emphasis: { itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0,0,0,0.5)' } }
+        }
+      ]
+    }
+    roomStatusChart?.setOption(option)
+  } catch (e) {
+    console.error('加载房间状态分布失败', e)
+  }
+}
+
+const updateTrendChart = async () => {
+  await loadTrendData()
 }
 
 const getBookingStatusType = (status) => {
   const statusMap = {
-    'ACTIVE': 'success',
-    'PENDING': 'warning',
-    'COMPLETED': 'info',
-    'CANCELLED': 'danger'
+    '预约中': 'success',
+    '已取消': 'danger',
+    '已结束': 'info'
   }
   return statusMap[status] || 'info'
 }
 
 const getBookingStatusText = (status) => {
   const statusMap = {
-    'ACTIVE': '进行中',
-    'PENDING': '待开始',
-    'COMPLETED': '已完成',
-    'CANCELLED': '已取消'
+    '预约中': '进行中',
+    '已取消': '已取消',
+    '已结束': '已结束'
   }
   return statusMap[status] || status
 }
@@ -461,14 +420,125 @@ const getNotificationColor = (type) => {
 }
 
 const markAllRead = () => {
-  notifications.value.forEach(notification => {
-    notification.read = true
-  })
+  notifications.value.forEach(notification => { notification.read = true })
   ElMessage.success('所有通知已标记为已读')
 }
 
 const showSystemSettings = () => {
   ElMessage.info('系统设置功能开发中...')
+}
+
+// 加载核心指标（总预约/总用户/可用房间/进行中预约）
+const loadCoreMetrics = async () => {
+  try {
+    // 总预约数
+    const bookingRes = await getBookingList({ page: 1, size: 2000 })
+    const records = Array.isArray(bookingRes) ? bookingRes : (bookingRes?.records ?? [])
+    metrics.totalBookings = records.length
+
+    // 总用户数
+    const users = await getUserSimpleList()
+    metrics.totalUsers = Array.isArray(users) ? users.length : 0
+
+    // 可用房间数量
+    try {
+      const available = await countRoomsByStatus('可用')
+      const val = Number(available ?? 0)
+      metrics.availableRooms = Number.isFinite(val) ? val : 0
+    } catch (err) {
+      const listRes = await getRoomList({ page: 1, size: 1 })
+      const total = listRes?.total ?? 0
+      metrics.availableRooms = Number(total) || 0
+    }
+
+    // 进行中预约：过滤状态与当前时间区间
+    const now = Date.now()
+    const toTime = (val) => {
+      if (!val) return 0
+      const s = typeof val === 'string' ? val.replace(' ', 'T') : val
+      return new Date(s).getTime()
+    }
+    metrics.currentBookings = records.filter(b => {
+      const start = toTime(b.start_time ?? b.startTime)
+      const end = toTime(b.end_time ?? b.endTime)
+      return b.status === '预约中' && start <= now && now <= end
+    }).length
+  } catch (e) {
+    console.error('加载核心指标失败', e)
+  }
+}
+
+// 加载映射（用户名与房间名）
+const loadMaps = async () => {
+  try {
+    const users = await getUserSimpleList()
+    const um = {}
+    ;(users || []).forEach(u => { um[u.id] = u.username })
+    userMap.value = um
+  } catch (e) { console.warn('加载用户映射失败', e) }
+  try {
+    const page = await getRoomList({ page: 1, size: 1000 })
+    const rooms = page?.records ?? []
+    const rm = {}
+    rooms.forEach(r => { rm[r.id] = r.name })
+    roomMap.value = rm
+  } catch (e) { console.warn('加载房间映射失败', e) }
+}
+
+// 加载今日预约列表（按时间区间与状态）
+const loadTodayBookings = async () => {
+  try {
+    const bookingRes = await getBookingList({ page: 1, size: 2000 })
+    const records = Array.isArray(bookingRes) ? bookingRes : (bookingRes?.records ?? [])
+    const startOfDay = new Date()
+    startOfDay.setHours(0,0,0,0)
+    const endOfDay = new Date()
+    endOfDay.setHours(23,59,59,999)
+    const toTime = (val) => {
+      if (!val) return 0
+      const s = typeof val === 'string' ? val.replace(' ', 'T') : val
+      return new Date(s).getTime()
+    }
+    const list = records.filter(b => {
+      const st = toTime(b.start_time ?? b.startTime)
+      const et = toTime(b.end_time ?? b.endTime)
+      // 与当日区间有交集
+      return et >= startOfDay.getTime() && st <= endOfDay.getTime()
+    }).map(b => ({
+      id: b.id,
+      roomName: roomMap.value[b.room_id ?? b.roomId] || (b.room_id ?? b.roomId),
+      username: userMap.value[b.user_id ?? b.userId] || (b.user_id ?? b.userId),
+      startTime: new Date(b.start_time ?? b.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      endTime: new Date(b.end_time ?? b.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: b.status
+    }))
+    todayBookings.value = list
+  } catch (e) {
+    console.error('加载今日预约失败', e)
+    todayBookings.value = []
+  }
+}
+
+// 加载系统通知（映射操作日志）
+const loadNotifications = async () => {
+  try {
+    const logs = await operationLogApi.listLogs()
+    const list = (logs || []).map(l => {
+      const type = /维护|故障|失败/i.test(l.action || '') ? 'warning' : 'info'
+      return {
+        id: l.id,
+        type,
+        title: String(l.action || '系统通知'),
+        description: String(l.detail || ''),
+        time: l.time,
+        read: false
+      }
+    })
+    notifications.value = list
+  } catch (e) {
+    console.error('加载系统通知失败', e)
+    notifications.value = []
+  }
 }
 
 // 生命周期
@@ -483,6 +553,17 @@ onMounted(() => {
       roomStatusChart?.resize()
     })
   })
+  // 加载数据
+  ;(async () => {
+    await loadMaps()
+    await Promise.all([
+      loadCoreMetrics(),
+      loadTrendData(),
+      loadRoomStatusDistribution(),
+      loadTodayBookings(),
+      loadNotifications()
+    ])
+  })()
 })
 </script>
 

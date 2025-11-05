@@ -140,3 +140,36 @@ export function searchRooms(params) {
     params
   })
 }
+
+/**
+ * 统计指定状态的房间数量（管理员）
+ * @param {string} status 房间状态（可用/维护中/已使用）
+ */
+export function countRoomsByStatus(status) {
+  return request({
+    url: `/room/admin/count/${encodeURIComponent(status)}`,
+    method: 'get'
+  })
+}
+
+/**
+ * 根据状态查询自习室列表（管理员）
+ * @param {string} status 房间状态（可用/维护中/已使用）
+ * @param {number} size 默认最大拉取条数（后端若分页）
+ * @returns {Promise<Array>} 房间数组
+ */
+export function getRoomsByStatus(status, size = 1000) {
+  // 优先使用专用端点（返回列表）
+  return request({
+    url: `/room/admin/status/${encodeURIComponent(status)}`,
+    method: 'get'
+  }).then(res => res ?? [])
+  .catch(() => {
+    // 回退：使用列表分页接口
+    return request({
+      url: '/room/admin/list',
+      method: 'get',
+      params: { status, page: 1, size }
+    }).then(res => res?.records ?? [])
+  })
+}

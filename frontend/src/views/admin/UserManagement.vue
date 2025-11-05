@@ -30,24 +30,6 @@
         <el-col :span="6">
           <el-card class="stat-card">
             <div class="stat-content">
-              <div class="stat-number">{{ stats.activeUsers }}</div>
-              <div class="stat-label">活跃用户</div>
-            </div>
-            <el-icon class="stat-icon active"><UserFilled /></el-icon>
-          </el-card>
-        </el-col>
-        <el-col :span="6">
-          <el-card class="stat-card">
-            <div class="stat-content">
-              <div class="stat-number">{{ stats.newUsers }}</div>
-              <div class="stat-label">本月新增</div>
-            </div>
-            <el-icon class="stat-icon new"><Plus /></el-icon>
-          </el-card>
-        </el-col>
-        <el-col :span="6">
-          <el-card class="stat-card">
-            <div class="stat-content">
               <div class="stat-number">{{ stats.adminUsers }}</div>
               <div class="stat-label">管理员</div>
             </div>
@@ -74,12 +56,7 @@
             <el-option label="管理员" value="ADMIN" />
           </el-select>
         </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="searchForm.status" placeholder="请选择状态" clearable>
-            <el-option label="正常" value="ACTIVE" />
-            <el-option label="禁用" value="DISABLED" />
-          </el-select>
-        </el-form-item>
+        <!-- 状态不在数据库字段中，移除该筛选项 -->
         <el-form-item label="注册时间">
           <el-date-picker
             v-model="searchForm.dateRange"
@@ -108,22 +85,7 @@
     <el-card class="table-card">
       <div class="table-header">
         <div class="table-title">用户列表</div>
-        <div class="table-actions">
-          <el-button
-            type="danger"
-            :disabled="selectedUsers.length === 0"
-            @click="batchDisableUsers"
-          >
-            批量禁用
-          </el-button>
-          <el-button
-            type="success"
-            :disabled="selectedUsers.length === 0"
-            @click="batchEnableUsers"
-          >
-            批量启用
-          </el-button>
-        </div>
+        
       </div>
 
       <el-table
@@ -142,32 +104,10 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column prop="create_time" label="注册时间" width="160" />
+        <el-table-column label="操作" width="120" fixed="right">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'danger'">
-              {{ row.status === 'ACTIVE' ? '正常' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="totalBookings" label="总预约数" width="100" />
-        <el-table-column prop="activeBookings" label="活跃预约" width="100" />
-        <el-table-column prop="lastLoginTime" label="最后登录" width="160" />
-        <el-table-column prop="createTime" label="注册时间" width="160" />
-        <el-table-column label="操作" width="200" fixed="right">
-          <template #default="{ row }">
-            <el-button type="primary" size="small" @click="viewUser(row)">
-              查看
-            </el-button>
-            <el-button type="warning" size="small" @click="editUser(row)">
-              编辑
-            </el-button>
-            <el-button
-              :type="row.status === 'ACTIVE' ? 'danger' : 'success'"
-              size="small"
-              @click="toggleUserStatus(row)"
-            >
-              {{ row.status === 'ACTIVE' ? '禁用' : '启用' }}
-            </el-button>
+            <el-button type="primary" size="small" @click="viewUser(row)">查看</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -219,12 +159,7 @@
             <el-option label="管理员" value="ADMIN" />
           </el-select>
         </el-form-item>
-        <el-form-item label="状态" prop="status" v-if="editingUser">
-          <el-select v-model="userForm.status" placeholder="请选择状态">
-            <el-option label="正常" value="ACTIVE" />
-            <el-option label="禁用" value="DISABLED" />
-          </el-select>
-        </el-form-item>
+        <!-- 状态不在数据库字段中，移除编辑状态字段 -->
       </el-form>
       <template #footer>
         <el-button @click="showAddDialog = false">取消</el-button>
@@ -249,41 +184,13 @@
               {{ selectedUser.role === 'ADMIN' ? '管理员' : '学生' }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="状态">
-            <el-tag :type="selectedUser.status === 'ACTIVE' ? 'success' : 'danger'">
-              {{ selectedUser.status === 'ACTIVE' ? '正常' : '禁用' }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="总预约数">
-            {{ selectedUser.totalBookings }}
-          </el-descriptions-item>
-          <el-descriptions-item label="活跃预约">
-            {{ selectedUser.activeBookings }}
-          </el-descriptions-item>
-          <el-descriptions-item label="最后登录">
-            {{ selectedUser.lastLoginTime }}
-          </el-descriptions-item>
           <el-descriptions-item label="注册时间">
-            {{ selectedUser.createTime }}
+            {{ selectedUser.create_time }}
           </el-descriptions-item>
         </el-descriptions>
 
         <!-- 用户预约历史 -->
-        <div class="booking-history" style="margin-top: 20px;">
-          <h4>最近预约记录</h4>
-          <el-table :data="selectedUser.recentBookings" size="small">
-            <el-table-column prop="roomName" label="房间" />
-            <el-table-column prop="startTime" label="开始时间" />
-            <el-table-column prop="endTime" label="结束时间" />
-            <el-table-column label="状态">
-              <template #default="{ row }">
-                <el-tag :type="getBookingStatusType(row.status)">
-                  {{ getBookingStatusText(row.status) }}
-                </el-tag>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
+        <!-- 预约历史不属于用户表字段，移除 -->
       </div>
     </el-dialog>
   </div>
@@ -301,6 +208,8 @@ import {
   Refresh,
   Crown
 } from '@element-plus/icons-vue'
+import { getUserSimpleList } from '@/api/user'
+import { register as registerUser } from '@/api/auth'
 
 // 响应式数据
 const loading = ref(false)
@@ -314,17 +223,14 @@ const userFormRef = ref()
 
 // 统计数据
 const stats = reactive({
-  totalUsers: 156,
-  activeUsers: 89,
-  newUsers: 23,
-  adminUsers: 5
+  totalUsers: 0,
+  adminUsers: 0
 })
 
 // 搜索表单
 const searchForm = reactive({
   username: '',
   role: '',
-  status: '',
   dateRange: []
 })
 
@@ -332,8 +238,7 @@ const searchForm = reactive({
 const userForm = reactive({
   username: '',
   password: '',
-  role: 'STUDENT',
-  status: 'ACTIVE'
+  role: 'STUDENT'
 })
 
 // 表单验证规则
@@ -360,72 +265,40 @@ const pagination = reactive({
 
 // 用户列表
 const userList = ref([])
+const allUsers = ref([])
 
-// 模拟数据
-const mockUsers = [
-  {
-    id: 1,
-    username: 'student001',
-    role: 'STUDENT',
-    status: 'ACTIVE',
-    totalBookings: 25,
-    activeBookings: 2,
-    lastLoginTime: '2024-01-15 14:30:00',
-    createTime: '2023-09-01 10:00:00',
-    recentBookings: [
-      {
-        roomName: 'A101',
-        startTime: '2024-01-15 09:00',
-        endTime: '2024-01-15 12:00',
-        status: 'COMPLETED'
-      },
-      {
-        roomName: 'B202',
-        startTime: '2024-01-14 14:00',
-        endTime: '2024-01-14 17:00',
-        status: 'COMPLETED'
-      }
-    ]
-  },
-  {
-    id: 2,
-    username: 'admin001',
-    role: 'ADMIN',
-    status: 'ACTIVE',
-    totalBookings: 0,
-    activeBookings: 0,
-    lastLoginTime: '2024-01-15 16:45:00',
-    createTime: '2023-08-15 09:00:00',
-    recentBookings: []
-  },
-  {
-    id: 3,
-    username: 'student002',
-    role: 'STUDENT',
-    status: 'DISABLED',
-    totalBookings: 8,
-    activeBookings: 0,
-    lastLoginTime: '2024-01-10 11:20:00',
-    createTime: '2023-10-20 15:30:00',
-    recentBookings: [
-      {
-        roomName: 'C303',
-        startTime: '2024-01-10 10:00',
-        endTime: '2024-01-10 12:00',
-        status: 'CANCELLED'
-      }
-    ]
+// 本地筛选与分页（只依据用户表字段）
+const applyLocalFilters = () => {
+  let filtered = [...allUsers.value]
+  if (searchForm.username) {
+    const kw = searchForm.username.toLowerCase()
+    filtered = filtered.filter(u => String(u.username || '').toLowerCase().includes(kw))
   }
-]
+  if (searchForm.role) {
+    filtered = filtered.filter(u => u.role === searchForm.role)
+  }
+  if (searchForm.dateRange && searchForm.dateRange.length === 2) {
+    const start = new Date(searchForm.dateRange[0]).getTime()
+    const end = new Date(searchForm.dateRange[1]).getTime()
+    filtered = filtered.filter(u => {
+      const t = new Date(u.create_time).getTime()
+      return t >= start && t <= end
+    })
+  }
+  pagination.total = filtered.length
+  const startIdx = (pagination.page - 1) * pagination.size
+  userList.value = filtered.slice(startIdx, startIdx + pagination.size)
+}
 
 // 方法
 const loadUsers = async () => {
   loading.value = true
   try {
-    // 模拟API调用
-    await new Promise(resolve => setTimeout(resolve, 500))
-    userList.value = mockUsers
-    pagination.total = mockUsers.length
+    const list = await getUserSimpleList()
+    allUsers.value = Array.isArray(list) ? list : []
+    stats.totalUsers = allUsers.value.length
+    stats.adminUsers = allUsers.value.filter(u => u.role === 'ADMIN').length
+    applyLocalFilters()
   } catch (error) {
     ElMessage.error('加载用户列表失败')
   } finally {
@@ -435,14 +308,13 @@ const loadUsers = async () => {
 
 const handleSearch = () => {
   pagination.page = 1
-  loadUsers()
+  applyLocalFilters()
 }
 
 const resetSearch = () => {
   Object.assign(searchForm, {
     username: '',
     role: '',
-    status: '',
     dateRange: []
   })
   handleSearch()
@@ -454,12 +326,12 @@ const handleSelectionChange = (selection) => {
 
 const handleSizeChange = (size) => {
   pagination.size = size
-  loadUsers()
+  applyLocalFilters()
 }
 
 const handleCurrentChange = (page) => {
   pagination.page = page
-  loadUsers()
+  applyLocalFilters()
 }
 
 const viewUser = (user) => {
@@ -472,7 +344,6 @@ const editUser = (user) => {
   Object.assign(userForm, {
     username: user.username,
     role: user.role,
-    status: user.status,
     password: ''
   })
   showAddDialog.value = true
@@ -482,21 +353,19 @@ const saveUser = async () => {
   try {
     await userFormRef.value.validate()
     saving.value = true
-    
-    // 模拟API调用
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    
-    if (editingUser.value) {
-      ElMessage.success('用户更新成功')
-    } else {
-      ElMessage.success('用户创建成功')
+    const payload = {
+      username: userForm.username,
+      password: userForm.password,
+      confirmPassword: userForm.password,
+      role: userForm.role
     }
-    
+    await registerUser(payload)
+    ElMessage.success('用户创建成功')
     showAddDialog.value = false
     resetUserForm()
-    loadUsers()
+    await loadUsers()
   } catch (error) {
-    console.error('保存用户失败:', error)
+    ElMessage.error(error?.message || '保存用户失败')
   } finally {
     saving.value = false
   }
@@ -506,8 +375,7 @@ const resetUserForm = () => {
   Object.assign(userForm, {
     username: '',
     password: '',
-    role: 'STUDENT',
-    status: 'ACTIVE'
+    role: 'STUDENT'
   })
   editingUser.value = null
   userFormRef.value?.resetFields()
