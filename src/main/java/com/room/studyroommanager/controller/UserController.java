@@ -6,9 +6,7 @@ import com.room.studyroommanager.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
@@ -45,5 +43,29 @@ public class UserController {
         }).collect(Collectors.toList());
         return Result.success(list);
     }
-}
 
+    /**
+     * 管理员更新用户角色
+     * 仅更新 user 表的 role 字段
+     */
+    @PutMapping("/admin/{id}/role")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "管理员更新用户角色")
+    public Result<String> updateRole(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        String role = body == null ? null : body.get("role");
+        userService.updateRole(id, role);
+        return Result.success("角色更新成功");
+    }
+
+    /**
+     * 管理员删除用户
+     * 直接根据 ID 删除 user 表记录
+     */
+    @DeleteMapping("/admin/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "管理员删除用户")
+    public Result<String> deleteUser(@PathVariable Long id) {
+        userService.deleteUser(id);
+        return Result.success("用户删除成功");
+    }
+}

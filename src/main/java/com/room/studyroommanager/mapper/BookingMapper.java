@@ -54,6 +54,25 @@ public interface BookingMapper extends BaseMapper<Booking> {
     int updateStatus(@Param("id") Long id, @Param("status") String status);
 
     /**
+     * 查询所有已过期且仍为“预约中”的预约记录
+     * 用于在列表查询前进行状态刷新与座位释放
+     * @param now 当前时间
+     * @return 过期的预约中记录列表
+     */
+    @Select("SELECT id, user_id, room_id, start_time, end_time, status, create_time " +
+            "FROM booking WHERE status = '预约中' AND end_time < #{now}")
+    List<Booking> findExpiredPending(@Param("now") LocalDateTime now);
+
+    /**
+     * 批量将已过期的“预约中”记录更新为“已结束”
+     * 仅用于无座位释放需求的场景，此项目主要通过逐条处理释放座位
+     * @param now 当前时间
+     * @return 受影响行数
+     */
+    @Update("UPDATE booking SET status = '已结束' WHERE status = '预约中' AND end_time < #{now}")
+    int markExpiredFinished(@Param("now") LocalDateTime now);
+
+    /**
      * 统计各房间在时间范围内的预约分钟数（排除已取消）
      * @param start 开始时间
      * @param end 结束时间

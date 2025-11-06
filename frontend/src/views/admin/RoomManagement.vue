@@ -353,13 +353,12 @@ const handleToggleStatus = async (room) => {
         type: 'warning'
       }
     )
-    // 调用API更新状态
+    // 调用后端更新状态，仅一次请求
     await updateRoomStatus(room.id, newStatus)
+    // 同步本地显示并提示成功
     room.status = newStatus
     ElMessage.success(`${room.name} 已${action}`)
-    await roomStore.updateRoom(room.id, { status: newStatus })
-    
-    ElMessage.success(`房间状态已更新为${newStatus}`)
+    // 刷新列表以与服务端保持一致
     loadRoomList()
     
   } catch (error) {

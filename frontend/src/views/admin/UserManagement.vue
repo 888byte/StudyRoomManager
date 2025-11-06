@@ -15,7 +15,7 @@
       </div>
     </div>
 
-    <!-- 统计卡片 -->
+    <!-- 统计卡片（仅展示用户总数与管理员数量） -->
     <div class="stats-cards">
       <el-row :gutter="20">
         <el-col :span="6">
@@ -33,13 +33,13 @@
               <div class="stat-number">{{ stats.adminUsers }}</div>
               <div class="stat-label">管理员</div>
             </div>
-            <el-icon class="stat-icon admin"><Crown /></el-icon>
+            <el-icon class="stat-icon admin"><Trophy /></el-icon>
           </el-card>
         </el-col>
       </el-row>
     </div>
 
-    <!-- 搜索和筛选 -->
+    <!-- 搜索和筛选（严格使用 user 表字段：username、role、create_time） -->
     <el-card class="filter-card">
       <el-form :model="searchForm" inline>
         <el-form-item label="用户名">
@@ -56,7 +56,7 @@
             <el-option label="管理员" value="ADMIN" />
           </el-select>
         </el-form-item>
-        <!-- 状态不在数据库字段中，移除该筛选项 -->
+        <!-- 说明：状态字段不在 user 表，严格遵循数据库，不提供状态筛选 -->
         <el-form-item label="注册时间">
           <el-date-picker
             v-model="searchForm.dateRange"
@@ -81,7 +81,7 @@
       </el-form>
     </el-card>
 
-    <!-- 用户表格 -->
+    <!-- 用户表格（仅显示 id、username、role、create_time） -->
     <el-card class="table-card">
       <div class="table-header">
         <div class="table-title">用户列表</div>
@@ -104,10 +104,16 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="create_time" label="注册时间" width="160" />
-        <el-table-column label="操作" width="120" fixed="right">
+        <el-table-column prop="create_time" label="注册时间" width="180">
+          <template #default="{ row }">
+            {{ formatDate(row.create_time) }}
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" size="small" @click="viewUser(row)">查看</el-button>
+            <el-button size="small" @click="editUser(row)">编辑</el-button>
+            <el-button type="danger" size="small" @click="removeUser(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -126,7 +132,7 @@
       </div>
     </el-card>
 
-    <!-- 添加/编辑用户对话框 -->
+    <!-- 添加/编辑用户对话框（编辑仅允许更新 role 字段） -->
     <el-dialog
       v-model="showAddDialog"
       :title="editingUser ? '编辑用户' : '添加用户'"
@@ -159,7 +165,7 @@
             <el-option label="管理员" value="ADMIN" />
           </el-select>
         </el-form-item>
-        <!-- 状态不在数据库字段中，移除编辑状态字段 -->
+        <!-- 说明：状态字段不在 user 表，编辑不提供状态选项 -->
       </el-form>
       <template #footer>
         <el-button @click="showAddDialog = false">取消</el-button>
@@ -189,8 +195,7 @@
           </el-descriptions-item>
         </el-descriptions>
 
-        <!-- 用户预约历史 -->
-        <!-- 预约历史不属于用户表字段，移除 -->
+        <!-- 说明：预约历史不属于 user 表字段，此处不展示 -->
       </div>
     </el-dialog>
   </div>
@@ -206,9 +211,9 @@ import {
   Download,
   Search,
   Refresh,
-  Crown
+  Trophy
 } from '@element-plus/icons-vue'
-import { getUserSimpleList } from '@/api/user'
+import { getUserSimpleList, updateUserRole as apiUpdateUserRole, deleteUser as apiDeleteUser } from '@/api/user'
 import { register as registerUser } from '@/api/auth'
 
 // 响应式数据
@@ -266,6 +271,20 @@ const pagination = reactive({
 // 用户列表
 const userList = ref([])
 const allUsers = ref([])
+
+// 日期格式化（展示 YYYY-MM-DD HH:mm:ss），后端返回为 ISO 字符串
+const formatDate = (val) => {
+  if (!val) return ''
+  const d = new Date(val)
+  const pad = (n) => String(n).padStart(2, '0')
+  const Y = d.getFullYear()
+  const M = pad(d.getMonth() + 1)
+  const D = pad(d.getDate())
+  const h = pad(d.getHours())
+  const m = pad(d.getMinutes())
+  const s = pad(d.getSeconds())
+  return `${Y}-${M}-${D} ${h}:${m}:${s}`
+}
 
 // 本地筛选与分页（只依据用户表字段）
 const applyLocalFilters = () => {
@@ -353,21 +372,50 @@ const saveUser = async () => {
   try {
     await userFormRef.value.validate()
     saving.value = true
-    const payload = {
-      username: userForm.username,
-      password: userForm.password,
-      confirmPassword: userForm.password,
-      role: userForm.role
+    if (editingUser.value) {
+      // 编辑场景：仅允许更新角色
+      await apiUpdateUserRole(editingUser.value.id, userForm.role)
+      ElMessage.success('用户角色已更新')
+      showAddDialog.value = false
+      resetUserForm()
+      editingUser.value = null
+      await loadUsers()
+    } else {
+      // 新增场景：走注册接口
+      const payload = {
+        username: userForm.username,
+        password: userForm.password,
+        confirmPassword: userForm.password,
+        role: userForm.role
+      }
+      await registerUser(payload)
+      ElMessage.success('用户创建成功')
+      showAddDialog.value = false
+      resetUserForm()
+      await loadUsers()
     }
-    await registerUser(payload)
-    ElMessage.success('用户创建成功')
-    showAddDialog.value = false
-    resetUserForm()
-    await loadUsers()
   } catch (error) {
     ElMessage.error(error?.message || '保存用户失败')
   } finally {
     saving.value = false
+  }
+}
+
+// 删除用户（管理员）
+const removeUser = async (user) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除用户 "${user.username}" 吗？该操作不可恢复`,
+      '删除用户',
+      { confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning' }
+    )
+    await apiDeleteUser(user.id)
+    ElMessage.success('用户删除成功')
+    await loadUsers()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error?.message || '用户删除失败')
+    }
   }
 }
 
@@ -381,101 +429,63 @@ const resetUserForm = () => {
   userFormRef.value?.resetFields()
 }
 
-const toggleUserStatus = async (user) => {
-  const action = user.status === 'ACTIVE' ? '禁用' : '启用'
-  try {
-    await ElMessageBox.confirm(
-      `确定要${action}用户 "${user.username}" 吗？`,
-      '确认操作',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-    
-    // 模拟API调用
-    await new Promise(resolve => setTimeout(resolve, 500))
-    user.status = user.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
-    ElMessage.success(`用户${action}成功`)
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error(`用户${action}失败`)
-    }
+// 以下功能与数据库字段不匹配，移除模拟逻辑（保持代码简洁与一致性）
+// 根据当前筛选条件获取完整结果（不分页）
+const getFilteredUsers = () => {
+  let filtered = [...allUsers.value]
+  if (searchForm.username) {
+    const kw = searchForm.username.toLowerCase()
+    filtered = filtered.filter(u => String(u.username || '').toLowerCase().includes(kw))
   }
-}
-
-const batchDisableUsers = async () => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要禁用选中的 ${selectedUsers.value.length} 个用户吗？`,
-      '批量禁用',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-    
-    // 模拟API调用
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    selectedUsers.value.forEach(user => {
-      user.status = 'DISABLED'
+  if (searchForm.role) {
+    filtered = filtered.filter(u => u.role === searchForm.role)
+  }
+  if (searchForm.dateRange && searchForm.dateRange.length === 2) {
+    const start = new Date(searchForm.dateRange[0]).getTime()
+    const end = new Date(searchForm.dateRange[1]).getTime()
+    filtered = filtered.filter(u => {
+      const t = new Date(u.create_time).getTime()
+      return t >= start && t <= end
     })
-    ElMessage.success('批量禁用成功')
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error('批量禁用失败')
-    }
   }
+  return filtered
 }
 
-const batchEnableUsers = async () => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要启用选中的 ${selectedUsers.value.length} 个用户吗？`,
-      '批量启用',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-    
-    // 模拟API调用
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    selectedUsers.value.forEach(user => {
-      user.status = 'ACTIVE'
-    })
-    ElMessage.success('批量启用成功')
-  } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error('批量启用失败')
-    }
-  }
-}
-
+// 导出用户（CSV，字段：id, username, role, create_time）
 const exportUsers = () => {
-  ElMessage.info('导出功能开发中...')
+  try {
+    const rows = getFilteredUsers()
+    if (!rows || rows.length === 0) {
+      ElMessage.warning('无可导出的数据')
+      return
+    }
+    const header = ['ID','用户名','角色','注册时间']
+    const lines = rows.map(u => [
+      u.id,
+      // 若包含逗号或引号，CSV要求包裹并转义
+      String(u.username).includes(',') || String(u.username).includes('"')
+        ? '"' + String(u.username).replace(/"/g,'""') + '"'
+        : String(u.username),
+      u.role === 'ADMIN' ? '管理员' : '学生',
+      formatDate(u.create_time)
+    ].join(','))
+    const csv = '\ufeff' + [header.join(','), ...lines].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const a = document.createElement('a')
+    const url = URL.createObjectURL(blob)
+    a.href = url
+    const fileName = `用户列表_${new Date().toISOString().slice(0,10)}.csv`
+    a.download = fileName
+    a.click()
+    URL.revokeObjectURL(url)
+    ElMessage.success('用户导出成功')
+  } catch (error) {
+    console.error('导出失败:', error)
+    ElMessage.error('用户导出失败')
+  }
 }
 
-const getBookingStatusType = (status) => {
-  const statusMap = {
-    'ACTIVE': 'primary',
-    'COMPLETED': 'success',
-    'CANCELLED': 'danger'
-  }
-  return statusMap[status] || 'info'
-}
-
-const getBookingStatusText = (status) => {
-  const statusMap = {
-    'ACTIVE': '进行中',
-    'COMPLETED': '已完成',
-    'CANCELLED': '已取消'
-  }
-  return statusMap[status] || status
-}
+// 预约状态展示与用户管理无关，移除
 
 // 生命周期
 onMounted(() => {

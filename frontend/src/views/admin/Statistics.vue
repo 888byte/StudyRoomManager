@@ -128,8 +128,8 @@
         </el-card>
       </el-col>
       
-      <!-- 热门时段图 -->
-      <el-col :xs="24" :lg="12">
+      <!-- 热门时段图（改为整行以避免左右列高度不一致导致的错位） -->
+      <el-col :xs="24" :lg="24">
         <el-card class="chart-card">
           <template #header>
             <span>热门时段</span>
@@ -445,22 +445,93 @@ const loadCoreMetrics = async () => {
 /**
  * 导出报告
  */
+// CSV下载工具（含BOM，兼容Excel中文）
+const downloadCSV = (filename, rows) => {
+  const bom = '\uFEFF'
+  const content = rows.map(r => r.map(v => {
+    const s = v == null ? '' : String(v)
+    if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"'
+    return s
+  }).join(',')).join('\n')
+  const blob = new Blob([bom + content], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
 const exportReport = () => {
-  ElMessage.info('报告导出功能开发中...')
+  try {
+    const rows = []
+    rows.push(['统计报告'])
+    rows.push(['时间范围', timeRange.value === 'custom' ? `${customDateRange.value?.[0] || ''} 至 ${customDateRange.value?.[1] || ''}` : timeRange.value])
+    rows.push([])
+    rows.push(['核心指标'])
+    rows.push(['指标', '数值'])
+    rows.push(['当前预约数', metrics.currentBookings])
+    rows.push(['总用户数', metrics.totalUsers])
+    rows.push(['可用房间数', metrics.availableRooms])
+    rows.push(['可用座位数', metrics.availableSeats])
+    rows.push([])
+    rows.push(['房间统计'])
+    rows.push(['房间', '使用率(%)', '预约分钟数', '统计分钟数'])
+    (roomStats.value || []).forEach(r => {
+      rows.push([r.roomName, r.utilizationRate, r.reservedMinutes, r.totalMinutes])
+    })
+    rows.push([])
+    rows.push(['用户统计'])
+    rows.push(['用户', '预约次数', '总时长(h)', '取消率(%)'])
+    (userStats.value || []).forEach(u => {
+      rows.push([u.username, u.bookingCount, u.totalHours, u.cancelRate])
+    })
+    downloadCSV('statistics_report.csv', rows)
+    ElMessage.success('统计报告已导出')
+  } catch (e) {
+    console.error('导出失败', e)
+    ElMessage.error('导出失败')
+  }
 }
 
 /**
  * 导出房间统计
  */
 const exportRoomStats = () => {
-  ElMessage.info('房间统计导出功能开发中...')
+  try {
+    const rows = []
+    rows.push(['房间统计'])
+    rows.push(['房间', '使用率(%)', '预约分钟数', '统计分钟数'])
+    (roomStats.value || []).forEach(r => {
+      rows.push([r.roomName, r.utilizationRate, r.reservedMinutes, r.totalMinutes])
+    })
+    downloadCSV('room_stats.csv', rows)
+    ElMessage.success('房间统计已导出')
+  } catch (e) {
+    console.error('导出失败', e)
+    ElMessage.error('导出失败')
+  }
 }
 
 /**
  * 导出用户统计
  */
 const exportUserStats = () => {
-  ElMessage.info('用户统计导出功能开发中...')
+  try {
+    const rows = []
+    rows.push(['用户统计'])
+    rows.push(['用户', '预约次数', '总时长(h)', '取消率(%)'])
+    (userStats.value || []).forEach(u => {
+      rows.push([u.username, u.bookingCount, u.totalHours, u.cancelRate])
+    })
+    downloadCSV('user_stats.csv', rows)
+    ElMessage.success('用户统计已导出')
+  } catch (e) {
+    console.error('导出失败', e)
+    ElMessage.error('导出失败')
+  }
 }
 
 // 已移除预约趋势图相关逻辑

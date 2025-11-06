@@ -121,10 +121,10 @@ const registerRules = {
   username: [
     { required: true, message: '请输入用户名', trigger: 'blur' },
     { min: 3, max: 20, message: '用户名长度在 3 到 20 个字符', trigger: 'blur' },
-    { 
-      pattern: /^[a-zA-Z0-9_]+$/, 
-      message: '用户名只能包含字母、数字和下划线', 
-      trigger: 'blur' 
+    {
+      pattern: /^[\u4e00-\u9fa5_a-zA-Z0-9]+$/,
+      message: '用户名只能包含汉字、字母、数字和下划线',
+      trigger: 'blur'
     }
   ],
   password: [

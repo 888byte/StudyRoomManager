@@ -4,6 +4,7 @@ import com.room.studyroommanager.common.Result;
 import com.room.studyroommanager.dto.LoginRequest;
 import com.room.studyroommanager.dto.LoginResponse;
 import com.room.studyroommanager.dto.RegisterRequest;
+import com.room.studyroommanager.dto.ChangePasswordRequest;
 import com.room.studyroommanager.entity.User;
 import com.room.studyroommanager.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -190,5 +191,33 @@ public class AuthController {
         
         log.info("用户登出成功，用户ID: {}", userId);
         return Result.success("登出成功", null);
+    }
+
+    /**
+     * 修改密码
+     * 需要在请求头中携带有效的 JWT Token，由过滤器解析出 userId
+     *
+     * @param userId 用户ID（从请求属性中获取）
+     * @param request 修改密码请求体（包含旧密码与新密码）
+     * @return 修改结果
+     */
+    @PostMapping("/change-password")
+    @Operation(summary = "修改密码", description = "校验旧密码并更新为新密码")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "修改成功"),
+            @ApiResponse(responseCode = "400", description = "旧密码不正确或参数错误"),
+            @ApiResponse(responseCode = "401", description = "未授权或 Token 无效"),
+            @ApiResponse(responseCode = "404", description = "用户不存在"),
+            @ApiResponse(responseCode = "500", description = "服务器内部错误")
+    })
+    public Result<Void> changePassword(
+            @Parameter(description = "用户ID", hidden = true)
+            @RequestAttribute("userId") Long userId,
+            @Parameter(description = "修改密码请求", required = true)
+            @Valid @RequestBody ChangePasswordRequest request) {
+
+        log.info("收到修改密码请求，用户ID: {}", userId);
+        userService.changePassword(userId, request.getOldPassword(), request.getNewPassword());
+        return Result.success("密码修改成功", null);
     }
 }

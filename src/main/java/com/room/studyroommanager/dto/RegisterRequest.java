@@ -22,7 +22,7 @@ public class RegisterRequest {
      */
     @NotBlank(message = "用户名不能为空")
     @Size(min = 3, max = 20, message = "用户名长度必须在3-20个字符之间")
-    @Pattern(regexp = "^[a-zA-Z0-9_]+$", message = "用户名只能包含字母、数字和下划线")
+    @Pattern(regexp = "^[\\u4e00-\\u9fa5a-zA-Z0-9_]+$", message = "用户名只能包含汉字、字母、数字和下划线")
     @Schema(description = "用户名", example = "student001", requiredMode = Schema.RequiredMode.REQUIRED)
     private String username;
     

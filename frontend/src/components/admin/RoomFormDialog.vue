@@ -39,25 +39,12 @@
         />
       </el-form-item>
       
-      <el-form-item label="房间状态" prop="status">
-        <el-radio-group v-model="form.status">
-          <el-radio label="AVAILABLE">可用</el-radio>
-          <el-radio label="MAINTENANCE">维护中</el-radio>
-        </el-radio-group>
-      </el-form-item>
-      
-      <el-form-item label="房间设施" prop="facilities">
-        <el-checkbox-group v-model="form.facilities">
-          <el-checkbox label="空调">空调</el-checkbox>
-          <el-checkbox label="投影仪">投影仪</el-checkbox>
-          <el-checkbox label="白板">白板</el-checkbox>
-          <el-checkbox label="WiFi">WiFi</el-checkbox>
-          <el-checkbox label="插座">插座</el-checkbox>
-          <el-checkbox label="饮水机">饮水机</el-checkbox>
-          <el-checkbox label="音响设备">音响设备</el-checkbox>
-          <el-checkbox label="电脑">电脑</el-checkbox>
-        </el-checkbox-group>
-      </el-form-item>
+  <el-form-item label="房间状态" prop="status">
+    <el-radio-group v-model="form.status">
+      <el-radio label="可用">可用</el-radio>
+      <el-radio label="维护中">维护中</el-radio>
+    </el-radio-group>
+  </el-form-item>
       
       <el-form-item label="房间图片" prop="image">
         <el-upload
@@ -76,16 +63,7 @@
         </div>
       </el-form-item>
       
-      <el-form-item label="备注信息">
-        <el-input 
-          v-model="form.description" 
-          type="textarea" 
-          :rows="3"
-          placeholder="请输入备注信息（可选）"
-          maxlength="500"
-          show-word-limit
-        />
-      </el-form-item>
+  
     </el-form>
     
     <template #footer>
@@ -114,6 +92,11 @@ const props = defineProps({
     type: Object,
     default: () => ({})
   },
+  // 兼容父组件可能传入的 room 字段
+  room: {
+    type: Object,
+    default: () => ({})
+  },
   isEdit: {
     type: Boolean,
     default: false
@@ -132,10 +115,9 @@ const form = reactive({
   name: '',
   capacity: 1,
   location: '',
-  status: 'AVAILABLE',
-  facilities: [],
-  image: '',
-  description: ''
+  // 与数据库 status 字段保持一致（中文值）
+  status: '可用',
+  image: ''
 })
 
 // 表单验证规则
@@ -164,22 +146,21 @@ const visible = computed({
 })
 
 // 上传配置
-const uploadAction = ref('/api/upload/image') // 实际项目中需要配置真实的上传接口
+const uploadAction = ref('/api/upload/image') // 上传接口（不入库，仅前端预览）
 const uploadHeaders = ref({
   'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
 })
 
 // 监听房间数据变化
-watch(() => props.roomData, (newData) => {
+// 兼容父组件传入的 room 或 roomData
+watch(() => (props.roomData && Object.keys(props.roomData).length > 0 ? props.roomData : props.room), (newData) => {
   if (newData && Object.keys(newData).length > 0) {
     Object.assign(form, {
       name: newData.name || '',
       capacity: newData.capacity || 1,
       location: newData.location || '',
-      status: newData.status || 'AVAILABLE',
-      facilities: newData.facilities || [],
-      image: newData.image || '',
-      description: newData.description || ''
+      status: newData.status || '可用',
+      image: newData.image || ''
     })
   }
 }, { immediate: true, deep: true })
@@ -198,10 +179,8 @@ const resetForm = () => {
     name: '',
     capacity: 1,
     location: '',
-    status: 'AVAILABLE',
-    facilities: [],
-    image: '',
-    description: ''
+    status: '可用',
+    image: ''
   })
   
   if (formRef.value) {
@@ -243,9 +222,12 @@ const handleSubmit = async () => {
     await formRef.value.validate()
     loading.value = true
     
-    // 构造提交数据
+    // 构造提交数据（严格遵循数据库字段：name、capacity、location、status、id）
     const submitData = {
-      ...form,
+      name: form.name,
+      capacity: form.capacity,
+      location: form.location,
+      status: form.status,
       id: props.isEdit ? props.roomData.id : undefined
     }
     

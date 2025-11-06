@@ -54,6 +54,9 @@
       <!-- 主内容区域 -->
       <el-main class="main-content">
         <router-view />
+        <!-- 全局对话框组件挂载在主内容区域末尾 -->
+        <UserProfileDialog v-model="showProfileDialog" />
+        <ChangePasswordDialog v-model="showPasswordDialog" />
       </el-main>
     </el-container>
   </el-container>
@@ -71,6 +74,8 @@ import {
   Calendar 
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/store/user'
+import UserProfileDialog from '@/components/UserProfileDialog.vue'
+import ChangePasswordDialog from '@/components/ChangePasswordDialog.vue'
 
 /**
  * 学生端布局组件
@@ -83,6 +88,10 @@ const userStore = useUserStore()
 
 // 当前激活的菜单项
 const activeMenu = computed(() => route.path)
+
+// 对话框可见性
+const showProfileDialog = ref(false)
+const showPasswordDialog = ref(false)
 
 /**
  * 处理菜单选择
@@ -97,13 +106,11 @@ const handleMenuSelect = (index) => {
 const handleCommand = async (command) => {
   switch (command) {
     case 'profile':
-      // 显示个人信息（这里可以打开一个对话框）
-      ElMessage.info('个人信息功能待开发')
+      showProfileDialog.value = true
       break
       
     case 'changePassword':
-      // 修改密码（这里可以打开一个对话框）
-      ElMessage.info('修改密码功能待开发')
+      showPasswordDialog.value = true
       break
       
     case 'logout':

@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.room.studyroommanager.entity.User;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * 用户数据访问层接口
@@ -42,4 +44,23 @@ public interface UserMapper extends BaseMapper<User> {
      */
     @Select("SELECT id, username, role, create_time FROM user ORDER BY id DESC")
     java.util.List<User> selectAllBasic();
+
+    /**
+     * 更新用户角色
+     * @param id 用户ID
+     * @param role 新角色（STUDENT/ADMIN）
+     * @return 影响行数
+     */
+    @Update("UPDATE user SET role = #{role} WHERE id = #{id}")
+    int updateRoleById(@Param("id") Long id, @Param("role") String role);
+
+    /**
+     * 更新用户密码
+     * 严格按照 user 表字段，更新 password 字段
+     * @param id 用户ID
+     * @param password 加密后的新密码
+     * @return 影响行数
+     */
+    @Update("UPDATE user SET password = #{password} WHERE id = #{id}")
+    int updatePasswordById(@Param("id") Long id, @Param("password") String password);
 }

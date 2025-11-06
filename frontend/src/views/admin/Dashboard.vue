@@ -252,6 +252,8 @@ const trendChartRef = ref()
 const roomStatusChartRef = ref()
 let trendChart = null
 let roomStatusChart = null
+// 房间状态分布计数（用于导出）
+const roomStatusCounts = reactive({ available: 0, used: 0, maintaining: 0 })
 
 // 核心指标（真实数据）
 const metrics = reactive({
@@ -287,8 +289,55 @@ const refreshData = async () => {
   }
 }
 
+// 简单CSV下载工具（含BOM，兼容Excel中文）
+const downloadCSV = (filename, rows) => {
+  const bom = '\uFEFF'
+  const content = rows.map(r => r.map(v => {
+    const s = v == null ? '' : String(v)
+    // 若包含逗号或换行，用双引号包裹并转义
+    if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"'
+    return s
+  }).join(',')).join('\n')
+  const blob = new Blob([bom + content], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
+// 导出仪表盘报告
 const exportReport = () => {
-  ElMessage.info('报告导出功能开发中...')
+  try {
+    const rows = []
+    rows.push(['仪表盘报告'])
+    rows.push([])
+    rows.push(['指标', '数值'])
+    rows.push(['总预约数', metrics.totalBookings])
+    rows.push(['总用户数', metrics.totalUsers])
+    rows.push(['可用房间', metrics.availableRooms])
+    rows.push(['进行中预约', metrics.currentBookings])
+    rows.push([])
+    rows.push(['房间状态分布'])
+    rows.push(['状态', '数量'])
+    rows.push(['可用', roomStatusCounts.available])
+    rows.push(['已使用', roomStatusCounts.used])
+    rows.push(['维护中', roomStatusCounts.maintaining])
+    rows.push([])
+    rows.push(['今日预约'])
+    rows.push(['房间', '用户', '开始时间', '结束时间', '状态'])
+    todayBookings.value.forEach(b => {
+      rows.push([b.roomName, b.username, b.startTime, b.endTime, b.status])
+    })
+    downloadCSV('dashboard_report.csv', rows)
+    ElMessage.success('仪表盘报告已导出')
+  } catch (e) {
+    console.error('导出失败', e)
+    ElMessage.error('导出失败')
+  }
 }
 
 const initTrendChart = () => {
@@ -354,6 +403,9 @@ const loadRoomStatusDistribution = async () => {
     const available = Number(await countRoomsByStatus('可用') ?? 0)
     const used = Number(await countRoomsByStatus('已使用') ?? 0)
     const maintaining = Number(await countRoomsByStatus('维护中') ?? 0)
+    roomStatusCounts.available = Number.isFinite(available) ? available : 0
+    roomStatusCounts.used = Number.isFinite(used) ? used : 0
+    roomStatusCounts.maintaining = Number.isFinite(maintaining) ? maintaining : 0
     const option = {
       tooltip: { trigger: 'item' },
       legend: { orient: 'vertical', left: 'left' },

@@ -60,14 +60,18 @@
             {{ row.user_id ?? row.userId ?? '-' }}
           </template>
         </el-table-column>
-        <el-table-column label="用户名" width="160">
+        <el-table-column label="用户名" width="180">
           <template #default="{ row }">
-            {{ getUsernameById(row.user_id ?? row.userId) || '-' }}
+            {{ deriveUsername(row) || '-' }}
           </template>
         </el-table-column>
-        <el-table-column prop="action" label="操作类型" width="160" />
-        <el-table-column prop="detail" label="操作详情" min-width="260" show-overflow-tooltip />
-        <el-table-column prop="time" label="操作时间" width="180" />
+        <el-table-column prop="action" label="操作类型" width="120" />
+        <el-table-column prop="detail" label="操作详情" min-width="360" show-overflow-tooltip />
+        <el-table-column label="操作时间" width="200">
+          <template #default="{ row }">
+            {{ formatDateTime(row.time) }}
+          </template>
+        </el-table-column>
       </el-table>
 
       <!-- 分页 -->
@@ -181,6 +185,46 @@ const loadUserMap = async () => {
 const getUsernameById = (userId) => {
   if (!userId && userId !== 0) return ''
   return userMap.value[userId] || ''
+}
+
+// 从详情字段中回退解析用户名（当映射未取到时）
+const parseUsernameFromDetail = (detail) => {
+  if (!detail) return ''
+  // 常见格式示例：
+  // "学生 456 预约了 自习室 C301 2025-11-05 10:20-11:20"
+  // "学生 张三 取消了 预约 C301"
+  // "管理员 admin1 新建了自习室 A101"
+  const patterns = [
+    /学生\s+(\S+)\s+预约了/,
+    /学生\s+(\S+)\s+取消了/,
+    /管理员\s+(\S+)\s+/,
+  ]
+  for (const p of patterns) {
+    const m = String(detail).match(p)
+    if (m && m[1]) return m[1]
+  }
+  return ''
+}
+
+// 综合获取用户名：优先映射，其次尝试从详情解析
+const deriveUsername = (row) => {
+  const id = row.user_id ?? row.userId
+  return getUsernameById(id) || parseUsernameFromDetail(row.detail)
+}
+
+// 统一时间格式化显示：YYYY-MM-DD HH:mm:ss
+const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
+const formatDateTime = (t) => {
+  if (!t) return ''
+  const d = new Date(t)
+  if (Number.isNaN(d.getTime())) return String(t)
+  const Y = d.getFullYear()
+  const M = pad(d.getMonth() + 1)
+  const D = pad(d.getDate())
+  const h = pad(d.getHours())
+  const m = pad(d.getMinutes())
+  const s = pad(d.getSeconds())
+  return `${Y}-${M}-${D} ${h}:${m}:${s}`
 }
 
 const handleSearch = () => {

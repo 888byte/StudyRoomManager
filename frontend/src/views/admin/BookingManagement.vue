@@ -394,7 +394,82 @@ const handleReset = () => {
  * 处理导出
  */
 const handleExport = () => {
-  ElMessage.info('导出功能开发中...')
+  try {
+    // 组装当前筛选条件下的完整数据（不分页）
+    let filtered = allBookingList.value.slice()
+    // 用户筛选：支持按ID或姓名（展示层）
+    if (searchForm.user_id && String(searchForm.user_id).trim() !== '') {
+      const keyword = String(searchForm.user_id).trim().toLowerCase()
+      filtered = filtered.filter(b => {
+        const name = (getUsernameById(b.user_id) || '').toLowerCase()
+        return name.includes(keyword) || String(b.user_id) === keyword
+      })
+    }
+    // 房间筛选：按房间ID
+    if (searchForm.room_id) {
+      filtered = filtered.filter(b => String(b.room_id) === String(searchForm.room_id))
+    }
+    // 状态筛选
+    if (searchForm.status) {
+      filtered = filtered.filter(b => b.status === searchForm.status)
+    }
+    // 日期范围筛选：比较开始日期（只比较日期部分）
+    if (dateRange.value && dateRange.value.length === 2) {
+      const [startDate, endDate] = dateRange.value
+      filtered = filtered.filter(b => {
+        const d = new Date(b.start_time)
+        const ds = new Date(startDate)
+        const de = new Date(endDate)
+        const dateOnly = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+        const dsOnly = new Date(ds.getFullYear(), ds.getMonth(), ds.getDate())
+        const deOnly = new Date(de.getFullYear(), de.getMonth(), de.getDate())
+        return dateOnly >= dsOnly && dateOnly <= deOnly
+      })
+    }
+
+    if (!filtered || filtered.length === 0) {
+      ElMessage.warning('无可导出的数据')
+      return
+    }
+
+    // 仅导出预约表字段：id, user_id, room_id, start_time, end_time, status, create_time
+    const header = ['ID','用户ID','自习室ID','开始时间','结束时间','状态','创建时间']
+
+    // CSV转义（逗号/引号/换行），并添加UTF-8 BOM
+    const escapeCSV = (val) => {
+      const s = val == null ? '' : String(val)
+      if (/[",\n]/.test(s)) {
+        return '"' + s.replace(/"/g, '""') + '"'
+      }
+      return s
+    }
+
+    const lines = filtered.map(b => [
+      b.id,
+      b.user_id,
+      b.room_id,
+      // 保留为可读格式，但不增加新字段
+      escapeCSV(formatDateTime(b.start_time)),
+      escapeCSV(formatDateTime(b.end_time)),
+      escapeCSV(b.status),
+      escapeCSV(formatDateTime(b.create_time))
+    ].join(','))
+
+    const csv = '\ufeff' + [header.join(','), ...lines].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `预约列表_${new Date().toISOString().slice(0,10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    ElMessage.success('预约导出成功')
+  } catch (e) {
+    console.error('导出失败:', e)
+    ElMessage.error('预约导出失败')
+  }
 }
 
 

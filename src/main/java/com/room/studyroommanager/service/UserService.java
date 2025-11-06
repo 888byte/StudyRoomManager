@@ -32,6 +32,7 @@ public class UserService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final OperationLogService operationLogService;
     
     /**
      * 用户注册
@@ -192,5 +193,91 @@ public class UserService {
     public java.util.List<User> listAllBasic() {
         log.info("管理员查询全部用户基础信息用于映射");
         return userMapper.selectAllBasic();
+    }
+
+    /**
+     * 管理员更新用户角色
+     * 仅允许在 STUDENT 与 ADMIN 之间切换
+     *
+     * @param userId 用户ID
+     * @param role 新角色（STUDENT/ADMIN）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void updateRole(Long userId, String role) {
+        log.info("更新用户角色，用户ID: {}, 新角色: {}", userId, role);
+        if (!"STUDENT".equals(role) && !"ADMIN".equals(role)) {
+            throw new BusinessException(400, "角色不合法");
+        }
+        User exist = userMapper.selectById(userId);
+        if (exist == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        int rows = userMapper.updateRoleById(userId, role);
+        if (rows <= 0) {
+            throw new BusinessException(500, "更新角色失败");
+        }
+    }
+
+    /**
+     * 修改密码
+     * 功能：校验旧密码是否正确，更新为新密码，并记录操作日志
+     * 字段严格来自 user 表：读取 password，更新 password
+     *
+     * @param userId 用户ID
+     * @param oldPassword 旧密码
+     * @param newPassword 新密码
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void changePassword(Long userId, String oldPassword, String newPassword) {
+        log.info("用户请求修改密码，用户ID: {}", userId);
+
+        // 查询用户，确保存在
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            log.warn("修改密码失败，用户不存在，用户ID: {}", userId);
+            throw new BusinessException(404, "用户不存在");
+        }
+
+        // 验证旧密码是否匹配（密码为加密存储）
+        boolean match = passwordEncoder.matches(oldPassword, user.getPassword());
+        if (!match) {
+            log.warn("旧密码校验失败，用户ID: {}", userId);
+            throw new BusinessException(400, "旧密码不正确");
+        }
+
+        // 加密新密码并更新
+        String encoded = passwordEncoder.encode(newPassword);
+        int rows = userMapper.updatePasswordById(userId, encoded);
+        if (rows <= 0) {
+            log.error("更新密码失败，受影响行数为0，用户ID: {}", userId);
+            throw new BusinessException(500, "修改密码失败");
+        }
+
+        // 记录操作日志（非关键链路，异常不影响主流程）
+        try {
+            operationLogService.log(userId, "修改密码", "用户 " + user.getUsername() + " 修改了密码");
+        } catch (Exception e) {
+            log.warn("写入操作日志失败: {}", e.getMessage());
+        }
+
+        log.info("用户密码修改成功，用户ID: {}", userId);
+    }
+
+    /**
+     * 管理员删除用户
+     *
+     * @param userId 用户ID
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteUser(Long userId) {
+        log.info("删除用户，用户ID: {}", userId);
+        User exist = userMapper.selectById(userId);
+        if (exist == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        int rows = userMapper.deleteById(userId);
+        if (rows <= 0) {
+            throw new BusinessException(500, "删除用户失败");
+        }
     }
 }

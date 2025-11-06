@@ -85,9 +85,34 @@ public class BookingService {
     }
 
     /**
+     * 在查询前刷新已过期预约的状态，并释放对应座位。
+     * 规则：end_time < now 且 status == "预约中" -> 更新为 "已结束"，并对其 room_id 执行 unused + 1。
+     * 注意：increaseUnused 内部已做容量边界控制。
+     */
+    @Transactional
+    protected void refreshExpiredBookings() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Booking> expired = bookingMapper.findExpiredPending(now);
+        if (expired == null || expired.isEmpty()) {
+            return;
+        }
+        for (Booking b : expired) {
+            try {
+                bookingMapper.updateStatus(b.getId(), "已结束");
+                roomService.increaseUnused(b.getRoomId(), 1);
+            } catch (Exception ex) {
+                // 容错：单条失败不影响整体刷新
+                log.warn("刷新过期预约失败，bookingId={}, roomId={}, err={}", b.getId(), b.getRoomId(), ex.getMessage());
+            }
+        }
+    }
+
+    /**
      * 查询用户自己的预约
      */
     public List<Booking> getUserBookings(Long userId) {
+        // 查询前刷新过期预约状态
+        refreshExpiredBookings();
         return bookingMapper.findByUserId(userId);
     }
 
@@ -124,6 +149,8 @@ public class BookingService {
      * 管理员查询所有预约
      */
     public List<Booking> getAllBookings() {
+        // 查询前刷新过期预约状态
+        refreshExpiredBookings();
         return bookingMapper.findAll();
     }
 }
