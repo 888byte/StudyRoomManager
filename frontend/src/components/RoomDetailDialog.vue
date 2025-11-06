@@ -9,68 +9,23 @@
       <!-- 房间图片和基本信息 -->
       <div class="room-header">
         <div class="room-image">
-          <img :src="room.image || getDefaultImage(room.name)" :alt="room.name" />
+          <!-- 修复图片显示：优先后端img，兼容 /uploads/** 前缀与错误回退 -->
+          <img :src="getRoomImage(room)" :alt="room.name" @error="handleImageError" />
         </div>
         <div class="room-basic-info">
           <h2>{{ room.name }}</h2>
           <div class="room-meta">
+            <!-- 统一中文状态映射 -->
             <el-tag :type="getStatusType(room.status)" size="large">
               {{ getStatusText(room.status) }}
             </el-tag>
             <span class="capacity">容量：{{ room.capacity }}人</span>
             <span class="location">位置：{{ room.location }}</span>
-          </div>
-          <div class="room-stats">
-            <div class="stat-item">
-              <span class="stat-label">使用率</span>
-              <span class="stat-value">{{ room.usageRate }}%</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">今日预约</span>
-              <span class="stat-value">{{ room.todayBookings }}次</span>
-            </div>
+            <span v-if="room.unused !== undefined" class="unused">剩余座位：{{ room.unused }}个</span>
           </div>
         </div>
       </div>
-
-      <!-- 房间设施 -->
-      <div class="facilities-section">
-        <h3>房间设施</h3>
-        <div class="facilities-grid">
-          <div 
-            v-for="facility in room.facilities" 
-            :key="facility"
-            class="facility-item"
-          >
-            <el-icon class="facility-icon">
-              <component :is="getFacilityIcon(facility)" />
-            </el-icon>
-            <span>{{ facility }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 今日预约时间表 -->
-      <div class="schedule-section">
-        <h3>今日预约时间表</h3>
-        <div class="time-slots">
-          <div 
-            v-for="slot in timeSlots" 
-            :key="slot.time"
-            :class="['time-slot', { 
-              'occupied': slot.status === 'occupied',
-              'available': slot.status === 'available',
-              'maintenance': slot.status === 'maintenance'
-            }]"
-          >
-            <div class="slot-time">{{ slot.time }}</div>
-            <div class="slot-status">{{ slot.statusText }}</div>
-            <div v-if="slot.username" class="slot-user">{{ slot.username }}</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 预约须知 -->
+      <!-- 预约须知（保留静态说明） -->
       <div class="notice-section">
         <h3>预约须知</h3>
         <ul class="notice-list">
@@ -89,7 +44,7 @@
         <el-button 
           type="primary" 
           @click="bookRoom"
-          :disabled="room.status !== 'AVAILABLE'"
+          :disabled="room.status !== '可用'"
         >
           立即预约
         </el-button>
@@ -102,16 +57,6 @@
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { 
-  Monitor, 
-  VideoCamera, 
-  Microphone, 
-  Coffee, 
-  Connection,
-  Lightning,
-  Phone,
-  Printer
-} from '@element-plus/icons-vue'
 
 // Props
 const props = defineProps({
@@ -119,7 +64,13 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  // 原有 roomData 保留
   roomData: {
+    type: Object,
+    default: () => ({})
+  },
+  // 新增：兼容父组件传入的 room
+  room: {
     type: Object,
     default: () => ({})
   }
@@ -132,7 +83,7 @@ const router = useRouter()
 
 // 响应式数据
 const room = ref({})
-const timeSlots = ref([])
+// 仅保留房间对象
 
 // 计算属性
 const visible = computed({
@@ -140,57 +91,28 @@ const visible = computed({
   set: (value) => emit('update:modelValue', value)
 })
 
-// 监听房间数据变化
-watch(() => props.roomData, (newData) => {
-  if (newData && Object.keys(newData).length > 0) {
-    room.value = { ...newData }
-    generateTimeSlots()
+// 监听房间数据变化（优先使用 props.room，其次 props.roomData）
+const pickIncomingRoom = () => {
+  const r = props.room && Object.keys(props.room).length > 0 ? props.room : props.roomData
+  return r && Object.keys(r).length > 0 ? r : null
+}
+
+watch(() => ({ a: props.room, b: props.roomData }), () => {
+  const incoming = pickIncomingRoom()
+  if (incoming) {
+    room.value = { ...incoming }
   }
 }, { immediate: true, deep: true })
 
-// 生成时间段
-const generateTimeSlots = () => {
-  const slots = []
-  const startHour = 8
-  const endHour = 22
-  
-  for (let hour = startHour; hour < endHour; hour += 2) {
-    const timeStr = `${hour.toString().padStart(2, '0')}:00-${(hour + 2).toString().padStart(2, '0')}:00`
-    
-    // 模拟预约状态
-    const random = Math.random()
-    let status, statusText, username
-    
-    if (room.value.status === 'MAINTENANCE') {
-      status = 'maintenance'
-      statusText = '维护中'
-    } else if (random < 0.3) {
-      status = 'occupied'
-      statusText = '已预约'
-      username = ['张三', '李四', '王五', '赵六'][Math.floor(Math.random() * 4)]
-    } else {
-      status = 'available'
-      statusText = '可预约'
-    }
-    
-    slots.push({
-      time: timeStr,
-      status,
-      statusText,
-      username
-    })
-  }
-  
-  timeSlots.value = slots
-}
+// 移除模拟时间段与设施等非表字段逻辑
 
 // 预约房间
 const bookRoom = () => {
-  if (room.value.status !== 'AVAILABLE') {
+  // 中文状态判断：仅“可用”允许预约
+  if (room.value.status !== '可用') {
     ElMessage.warning('房间当前不可预约')
     return
   }
-  
   emit('book', room.value)
   visible.value = false
 }
@@ -200,43 +122,46 @@ const handleClose = () => {
   visible.value = false
 }
 
-// 获取设施图标
-const getFacilityIcon = (facility) => {
-  const iconMap = {
-    '空调': Lightning,
-    '投影仪': VideoCamera,
-    '白板': Monitor,
-    'WiFi': Connection,
-    '插座': Lightning,
-    '饮水机': Coffee,
-    '音响设备': Microphone,
-    '电话': Phone,
-    '打印机': Printer
-  }
-  return iconMap[facility] || Monitor
-}
+// 删除设施图标相关代码
 
 // 工具函数
+/**
+ * 状态与图片工具函数
+ * - 统一使用中文状态：可用/维护中/已使用
+ * - 图片URL兼容：当为 /uploads/** 时自动补齐 /api 前缀
+ */
 const getStatusType = (status) => {
-  const types = {
-    'AVAILABLE': 'success',
-    'MAINTENANCE': 'warning',
-    'OCCUPIED': 'danger'
+  const map = {
+    '可用': 'success',
+    '维护中': 'warning',
+    '已使用': 'danger'
   }
-  return types[status] || 'info'
+  return map[status] || 'info'
 }
 
-const getStatusText = (status) => {
-  const texts = {
-    'AVAILABLE': '可用',
-    'MAINTENANCE': '维护中',
-    'OCCUPIED': '使用中'
-  }
-  return texts[status] || '未知'
+const getStatusText = (status) => status || '未知'
+
+const defaultImage = (name) => {
+  // 使用内联 SVG data URI 作为占位图，避免外链证书问题
+  const title = encodeURIComponent(name || 'Study Room')
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='400' height='250'>
+    <rect width='100%' height='100%' fill='#409EFF'/>
+    <text x='50%' y='50%' font-size='22' fill='#ffffff' text-anchor='middle' dominant-baseline='middle'>${title}</text>
+  </svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
-const getDefaultImage = (name) => {
-  return `https://via.placeholder.com/400x250/409EFF/FFFFFF?text=${encodeURIComponent(name)}`
+const getRoomImage = (r) => {
+  const url = r?.img || r?.image
+  if (!url) return defaultImage(r?.name)
+  if (url.startsWith('http')) return url
+  if (url.startsWith('/api/')) return url
+  if (url.startsWith('/uploads/')) return `/api${url}`
+  return url
+}
+
+const handleImageError = (e) => {
+  e.target.src = defaultImage(room.value?.name)
 }
 </script>
 
@@ -290,41 +215,11 @@ const getDefaultImage = (name) => {
   font-size: 14px;
 }
 
-.room-stats {
-  display: flex;
-  gap: 24px;
-}
-
-.stat-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12px;
-  background: #f8f9fa;
-  border-radius: 6px;
-  min-width: 80px;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: #909399;
-  margin-bottom: 4px;
-}
-
-.stat-value {
-  font-size: 18px;
-  font-weight: bold;
-  color: #409EFF;
-}
-
-.facilities-section,
-.schedule-section,
+.notice-section,
 .notice-section {
   margin-bottom: 24px;
 }
-
-.facilities-section h3,
-.schedule-section h3,
+.notice-section h3,
 .notice-section h3 {
   margin: 0 0 16px 0;
   font-size: 16px;
@@ -332,73 +227,6 @@ const getDefaultImage = (name) => {
   color: #303133;
   border-bottom: 2px solid #409EFF;
   padding-bottom: 8px;
-}
-
-.facilities-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 12px;
-}
-
-.facility-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: #f0f9ff;
-  border: 1px solid #e1f5fe;
-  border-radius: 6px;
-  color: #0277bd;
-}
-
-.facility-icon {
-  font-size: 16px;
-}
-
-.time-slots {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
-}
-
-.time-slot {
-  padding: 12px;
-  border-radius: 6px;
-  text-align: center;
-  border: 1px solid #ebeef5;
-}
-
-.time-slot.available {
-  background: #f0f9ff;
-  border-color: #409EFF;
-  color: #409EFF;
-}
-
-.time-slot.occupied {
-  background: #fef0f0;
-  border-color: #f56c6c;
-  color: #f56c6c;
-}
-
-.time-slot.maintenance {
-  background: #fdf6ec;
-  border-color: #e6a23c;
-  color: #e6a23c;
-}
-
-.slot-time {
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-
-.slot-status {
-  font-size: 12px;
-  margin-bottom: 2px;
-}
-
-.slot-user {
-  font-size: 11px;
-  opacity: 0.8;
 }
 
 .notice-list {
@@ -431,16 +259,5 @@ const getDefaultImage = (name) => {
     height: 200px;
   }
   
-  .room-stats {
-    justify-content: space-around;
-  }
-  
-  .facilities-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  
-  .time-slots {
-    grid-template-columns: repeat(2, 1fr);
-  }
 }
 </style>

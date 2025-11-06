@@ -86,7 +86,9 @@ public class SecurityConfig {
                     "/swagger-resources/**",
                     "/webjars/**",
                     "/favicon.ico",
-                    "/error"
+                    "/error",
+                    // 静态上传资源开放访问（用于<img>展示）
+                    "/uploads/**"
                 ).permitAll()
                 
                 // 管理员接口，需要 ADMIN 角色

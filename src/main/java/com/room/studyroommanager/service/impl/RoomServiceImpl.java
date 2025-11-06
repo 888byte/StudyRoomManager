@@ -82,13 +82,29 @@ public class RoomServiceImpl extends ServiceImpl<RoomMapper, Room> implements Ro
         if (roomMapper.countByNameExcludeId(room.getName(), room.getId()) > 0) {
             throw new IllegalArgumentException("自习室名称已存在");
         }
-        // 确保剩余座位不超过容量且不为负数
-        if (room.getUnused() != null) {
-            if (room.getUnused() < 0) {
-                room.setUnused(0);
+        // 当容量变更时：根据“已占用座位数”重算剩余座位unused
+        // 已占用 = 旧容量(existingCapacity) - 旧剩余(existingUnused)，确保不为负数
+        // 新剩余 = 新容量(newCapacity) - 已占用，范围 [0, newCapacity]
+        Integer newCapacity = room.getCapacity();
+        Integer oldCapacity = existingRoom.getCapacity();
+        Integer oldUnused = existingRoom.getUnused();
+        if (newCapacity != null && oldCapacity != null && !newCapacity.equals(oldCapacity)) {
+            int used = Math.max(0, (oldCapacity == null ? 0 : oldCapacity) - (oldUnused == null ? 0 : oldUnused));
+            int recalculatedUnused = Math.max(0, newCapacity - used);
+            if (recalculatedUnused > newCapacity) {
+                recalculatedUnused = newCapacity;
             }
-            if (room.getCapacity() != null && room.getUnused() > room.getCapacity()) {
-                room.setUnused(room.getCapacity());
+            // 覆盖客户端传入的 unused，满足“容量改变后重新计算剩余座位容量”的要求
+            room.setUnused(recalculatedUnused);
+        } else {
+            // 容量未变更：仍进行边界保护，避免不合法的 unused 值
+            if (room.getUnused() != null) {
+                if (room.getUnused() < 0) {
+                    room.setUnused(0);
+                }
+                if (room.getCapacity() != null && room.getUnused() > room.getCapacity()) {
+                    room.setUnused(room.getCapacity());
+                }
             }
         }
 

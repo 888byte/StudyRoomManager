@@ -9,7 +9,7 @@
     <!-- 房间图片 -->
     <div class="room-image">
       <img 
-        :src="room.image || defaultImage" 
+        :src="(room.img || room.image || defaultImage)" 
         :alt="room.name"
         @error="handleImageError"
       />

@@ -29,6 +29,8 @@
             v-model="searchForm.status"
             placeholder="筛选状态"
             clearable
+            size="large"
+            style="min-width: 220px"
             @change="handleSearch"
           >
             <el-option label="全部" value="" />
@@ -180,6 +182,7 @@
       v-model="formDialog.visible"
       :room="formDialog.room"
       :mode="formDialog.mode"
+      @submit="handleFormSubmit"
       @success="handleFormSuccess"
     />
 
@@ -502,6 +505,26 @@ const handleBatchDelete = async () => {
 const handleFormSuccess = () => {
   formDialog.visible = false
   loadRoomList()
+}
+
+/**
+ * 处理表单提交（新增/编辑）
+ * 保证包含 img 字段一并提交到后端
+ */
+const handleFormSubmit = async (submitData) => {
+  try {
+    if (formDialog.mode === 'edit' && submitData.id) {
+      await roomStore.editRoom(submitData.id, submitData)
+      ElMessage.success('房间信息已保存')
+    } else {
+      await roomStore.addRoom(submitData)
+      ElMessage.success('房间已新增')
+    }
+    handleFormSuccess()
+  } catch (error) {
+    console.error('提交房间信息失败:', error)
+    ElMessage.error('提交房间信息失败')
+  }
 }
 
 /**

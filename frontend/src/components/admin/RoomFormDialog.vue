@@ -46,20 +46,25 @@
     </el-radio-group>
   </el-form-item>
       
-      <el-form-item label="房间图片" prop="image">
+  <el-form-item label="房间图片" prop="img">
         <el-upload
+          ref="uploadRef"
           class="room-image-uploader"
           :action="uploadAction"
           :show-file-list="false"
           :on-success="handleImageSuccess"
           :before-upload="beforeImageUpload"
           :headers="uploadHeaders"
+          :http-request="uploadRequest"
+          :multiple="false"
+          :limit="1"
+          accept="image/jpeg,image/png"
         >
-          <img v-if="form.image" :src="form.image" class="room-image" />
+          <img v-if="form.img" :src="form.img" class="room-image" />
           <el-icon v-else class="room-image-uploader-icon"><Plus /></el-icon>
         </el-upload>
         <div class="upload-tip">
-          只能上传jpg/png文件，且不超过2MB
+          仅支持 JPG/PNG，大小不超过 2MB
         </div>
       </el-form-item>
       
@@ -81,6 +86,8 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
+import { getToken } from '@/utils/auth'
+import request from '@/utils/request'
 
 // Props
 const props = defineProps({
@@ -97,6 +104,11 @@ const props = defineProps({
     type: Object,
     default: () => ({})
   },
+  // 兼容父组件传入的模式：add/edit
+  mode: {
+    type: String,
+    default: 'add'
+  },
   isEdit: {
     type: Boolean,
     default: false
@@ -104,11 +116,12 @@ const props = defineProps({
 })
 
 // Emits
-const emit = defineEmits(['update:modelValue', 'submit'])
+const emit = defineEmits(['update:modelValue', 'submit', 'success'])
 
 // 响应式数据
 const formRef = ref(null)
 const loading = ref(false)
+const uploadRef = ref(null)
 
 // 表单数据
 const form = reactive({
@@ -117,7 +130,7 @@ const form = reactive({
   location: '',
   // 与数据库 status 字段保持一致（中文值）
   status: '可用',
-  image: ''
+  img: ''
 })
 
 // 表单验证规则
@@ -145,11 +158,15 @@ const visible = computed({
   set: (value) => emit('update:modelValue', value)
 })
 
+// 是否编辑模式（兼容 isEdit 与 mode="edit"）
+const isEdit = computed(() => props.isEdit || props.mode === 'edit')
+
 // 上传配置
-const uploadAction = ref('/api/upload/image') // 上传接口（不入库，仅前端预览）
-const uploadHeaders = ref({
-  'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
-})
+const uploadAction = ref('/api/upload/image') // 上传接口，返回可访问URL
+// 使用统一的 getToken()，避免与本地存储键不一致导致 401
+const uploadHeaders = computed(() => ({
+  Authorization: `Bearer ${getToken() || ''}`
+}))
 
 // 监听房间数据变化
 // 兼容父组件传入的 room 或 roomData
@@ -160,14 +177,15 @@ watch(() => (props.roomData && Object.keys(props.roomData).length > 0 ? props.ro
       capacity: newData.capacity || 1,
       location: newData.location || '',
       status: newData.status || '可用',
-      image: newData.image || ''
+      // 兼容旧字段 image，优先使用后端img
+      img: newData.img || newData.image || ''
     })
   }
 }, { immediate: true, deep: true })
 
 // 监听对话框显示状态
 watch(visible, (newVisible) => {
-  if (newVisible && !props.isEdit) {
+  if (newVisible && !isEdit.value) {
     // 新增时重置表单
     resetForm()
   }
@@ -180,7 +198,7 @@ const resetForm = () => {
     capacity: 1,
     location: '',
     status: '可用',
-    image: ''
+    img: ''
   })
   
   if (formRef.value) {
@@ -191,7 +209,7 @@ const resetForm = () => {
 // 处理图片上传成功
 const handleImageSuccess = (response) => {
   if (response.code === 200) {
-    form.image = response.data.url
+    form.img = response.data.url
     ElMessage.success('图片上传成功')
   } else {
     ElMessage.error(response.message || '图片上传失败')
@@ -201,17 +219,55 @@ const handleImageSuccess = (response) => {
 // 上传前验证
 const beforeImageUpload = (file) => {
   const isJPGOrPNG = file.type === 'image/jpeg' || file.type === 'image/png'
-  const isLt2M = file.size / 1024 / 1024 < 2
-
   if (!isJPGOrPNG) {
     ElMessage.error('只能上传 JPG/PNG 格式的图片!')
     return false
   }
-  if (!isLt2M) {
-    ElMessage.error('图片大小不能超过 2MB!')
+  // 前置大小校验，与后端限制保持一致（2MB）
+  const maxSizeMB = 2
+  const fileSizeMB = file.size / 1024 / 1024
+  if (fileSizeMB > maxSizeMB) {
+    ElMessage.error(`图片大小不能超过 ${maxSizeMB}MB`)
     return false
   }
   return true
+}
+
+// 使用 axios 自定义上传，增强稳定性并复用统一请求拦截器
+const uploadRequest = async ({ file, onError, onSuccess, onProgress }) => {
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    const res = await request({
+      url: '/upload/image',
+      method: 'post',
+      data: formData,
+      // 不手动设置 Content-Type，让浏览器自动附加 boundary，避免服务端解析异常
+      timeout: 30000,
+      onUploadProgress: (e) => {
+        if (e.total) {
+          const percent = Math.round((e.loaded / e.total) * 100)
+          onProgress && onProgress({ percent })
+        }
+      }
+    })
+    // 统一处理返回，将图片URL写入表单
+    const url = res?.url || res?.data?.url || res
+    if (url) {
+      onSuccess && onSuccess({ code: 200, data: { url } })
+    } else {
+      throw new Error('上传返回异常，无图片URL')
+    }
+  } catch (err) {
+    // 精细化错误提示，减少“网络错误”困惑
+    const status = err?.response?.status
+    const serverMsg = err?.response?.data?.message
+    const msg = serverMsg
+      || (String(err?.message || '').includes('ERR_CONNECTION_RESET') ? '网络连接被重置，请检查后端服务或减小图片大小' : null)
+      || '图片上传失败，请稍后重试'
+    ElMessage.error(msg)
+    onError && onError(err)
+  }
 }
 
 // 提交表单
@@ -223,16 +279,22 @@ const handleSubmit = async () => {
     loading.value = true
     
     // 构造提交数据（严格遵循数据库字段：name、capacity、location、status、id）
+    // 兼容父组件可能通过 room 或 roomData 传入对象
+    const currentId = (props.roomData && props.roomData.id) || (props.room && props.room.id)
     const submitData = {
       name: form.name,
       capacity: form.capacity,
       location: form.location,
       status: form.status,
-      id: props.isEdit ? props.roomData.id : undefined
+      img: form.img || undefined,
+      // 使用 isEdit 计算属性判断是否为编辑模式，避免 props.isEdit 为 false 时漏传 ID
+      id: isEdit.value ? currentId : undefined
     }
     
     // 触发提交事件
     emit('submit', submitData)
+    // 兼容父组件使用@success
+    emit('success', submitData)
     
   } catch (error) {
     console.error('表单验证失败:', error)
@@ -295,6 +357,8 @@ defineExpose({
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* 避免图片元素拦截点击事件，保证点击打开文件选择框 */
+  pointer-events: none;
 }
 
 .upload-tip {

@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -145,5 +146,17 @@ public class GlobalExceptionHandler {
     public Result<String> handleException(Exception e) {
         log.error("未知异常: ", e);
         return Result.error(500, "系统异常，请联系管理员");
+    }
+
+    /**
+     * 处理上传大小超限异常
+     * 当超过 spring.servlet.multipart.max-file-size 或 max-request-size 时，会抛出此异常
+     * 统一返回 400，并给出明确中文提示，便于前端展示
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<String> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e) {
+        log.warn("上传文件超出大小限制: {}", e.getMessage());
+        return Result.error(400, "图片大小不能超过 2MB");
     }
 }

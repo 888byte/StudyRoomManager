@@ -24,7 +24,7 @@ public interface RoomMapper extends BaseMapper<Room> {
      * 查询所有可用的自习室
      * @return 可用自习室列表
      */
-    @Select("SELECT id, name, capacity, unused, status, location " +
+    @Select("SELECT id, name, capacity, unused, status, location, img " +
             "FROM room WHERE status = '可用' ORDER BY name")
     List<Room> selectAvailableRooms();
 
@@ -33,7 +33,7 @@ public interface RoomMapper extends BaseMapper<Room> {
      * @param page 分页参数
      * @return 分页结果
      */
-    @Select("SELECT id, name, capacity, unused, status, location " +
+    @Select("SELECT id, name, capacity, unused, status, location, img " +
             "FROM room WHERE status = '可用' ORDER BY name")
     Page<Room> selectAvailableRoomsPage(Page<Room> page);
 
@@ -42,7 +42,7 @@ public interface RoomMapper extends BaseMapper<Room> {
      * @param name 自习室名称
      * @return 自习室信息
      */
-    @Select("SELECT id, name, capacity, unused, status, location " +
+    @Select("SELECT id, name, capacity, unused, status, location, img " +
             "FROM room WHERE name = #{name}")
     Room selectByName(@Param("name") String name);
 
@@ -77,7 +77,7 @@ public interface RoomMapper extends BaseMapper<Room> {
      * @param status 状态
      * @return 自习室列表
      */
-    @Select("SELECT id, name, capacity, unused, status, location " +
+    @Select("SELECT id, name, capacity, unused, status, location, img " +
             "FROM room WHERE status = #{status} ORDER BY name")
     List<Room> selectByStatus(@Param("status") String status);
 
@@ -101,7 +101,7 @@ public interface RoomMapper extends BaseMapper<Room> {
      * @param page 分页参数
      * @return 分页结果
      */
-    @Select("SELECT id, name, capacity, unused, status, location " +
+    @Select("SELECT id, name, capacity, unused, status, location, img " +
             "FROM room ORDER BY id DESC")
     Page<Room> selectAllRoomsPage(Page<Room> page);
 
@@ -142,7 +142,7 @@ public interface RoomMapper extends BaseMapper<Room> {
         @SuppressWarnings("unused")
         public static String selectRoomsByFilters(Map<String, Object> params) {
             StringBuilder sql = new StringBuilder();
-            sql.append("SELECT id, name, capacity, unused, status, location FROM room");
+            sql.append("SELECT id, name, capacity, unused, status, location, img FROM room");
 
             List<String> conditions = new ArrayList<>();
             Object status = params.get("status");

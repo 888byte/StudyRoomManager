@@ -11,9 +11,9 @@
         <h3>基本信息</h3>
         <el-row :gutter="20">
           <el-col :span="12">
-            <div class="room-image">
-              <img :src="room.image || getDefaultImage(room.name)" :alt="room.name" />
-            </div>
+        <div class="room-image">
+          <img :src="room.img || room.image || getDefaultImage(room.name)" :alt="room.name" />
+        </div>
           </el-col>
           <el-col :span="12">
             <el-descriptions :column="1" border>
@@ -256,7 +256,12 @@ const formatDateTime = (dateStr) => {
 }
 
 const getDefaultImage = (name) => {
-  return `https://via.placeholder.com/300x200/409EFF/FFFFFF?text=${encodeURIComponent(name)}`
+  const title = encodeURIComponent(name || 'Study Room')
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='200'>
+    <rect width='100%' height='100%' fill='#409EFF'/>
+    <text x='50%' y='50%' font-size='20' fill='#ffffff' text-anchor='middle' dominant-baseline='middle'>${title}</text>
+  </svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 </script>
 

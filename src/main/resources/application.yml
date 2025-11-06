@@ -7,6 +7,12 @@ server:
 spring:
   application:
     name: study-room-manager
+  servlet:
+    multipart:
+      # 单个文件最大 2MB（与 UploadController 校验保持一致）
+      max-file-size: 2MB
+      # 整个请求最大 2MB（仅上传单文件，保持一致）
+      max-request-size: 2MB
   
   # 数据源配置
   datasource:

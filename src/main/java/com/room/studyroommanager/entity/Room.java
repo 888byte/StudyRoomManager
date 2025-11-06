@@ -54,6 +54,13 @@ public class Room {
     @TableField("location")
     private String location;
 
+    /**
+     * 图片URL（管理员上传）
+     */
+    @Schema(description = "房间图片URL")
+    @TableField("img")
+    private String img;
+
 
 
     // 构造方法
@@ -115,6 +122,14 @@ public class Room {
         this.location = location;
     }
 
+    public String getImg() {
+        return img;
+    }
+
+    public void setImg(String img) {
+        this.img = img;
+    }
+
 
 
     @Override
@@ -126,6 +141,7 @@ public class Room {
                 ", unused=" + unused +
                 ", status='" + status + '\'' +
                 ", location='" + location + '\'' +
+                ", img='" + img + '\'' +
                 '}';
     }
 

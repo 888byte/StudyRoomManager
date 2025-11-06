@@ -31,6 +31,8 @@
             v-model="searchForm.capacity"
             placeholder="请选择容量范围"
             clearable
+            size="large"
+            style="min-width: 220px"
             @change="handleSearch"
           >
             <el-option label="全部" value="" />
@@ -45,6 +47,8 @@
             v-model="searchForm.status"
             placeholder="请选择状态"
             clearable
+            size="large"
+            style="min-width: 220px"
             @change="handleSearch"
           >
             <el-option label="全部" value="" />
@@ -114,7 +118,7 @@
           >
             <!-- 房间图片 -->
             <div class="room-image">
-              <img :src="getRoomImage(room)" :alt="room.name" />
+              <img :src="getRoomImage(room)" :alt="room.name" @error="handleImageError($event, room)" />
               <div class="room-status-overlay">
                 <el-tag 
                   :type="getStatusType(room.status)" 
@@ -255,16 +259,39 @@ const detailDialog = reactive({
 
 /**
  * 获取房间图片
+ * 优先使用后端返回的 img/image 字段；无则回退到占位图
+ * 兼容后端 context-path `/api`：当返回 `/uploads/**` 时自动补齐 `/api`
  */
+const makeSvgPlaceholder = (text, color = '#409EFF') => {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='200'>
+    <rect width='100%' height='100%' fill='${color}'/>
+    <text x='50%' y='50%' font-size='20' fill='#ffffff' text-anchor='middle' dominant-baseline='middle'>${text}</text>
+  </svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
+
+const defaultImages = [
+  makeSvgPlaceholder('Study Room', '#409EFF'),
+  makeSvgPlaceholder('Reading Room', '#67C23A'),
+  makeSvgPlaceholder('Meeting Room', '#E6A23C'),
+  makeSvgPlaceholder('Group Study', '#F56C6C')
+]
+
 const getRoomImage = (room) => {
-  // 这里可以根据房间类型返回不同的默认图片
-  const images = [
-    'https://via.placeholder.com/300x200/409EFF/ffffff?text=Study+Room',
-    'https://via.placeholder.com/300x200/67C23A/ffffff?text=Reading+Room',
-    'https://via.placeholder.com/300x200/E6A23C/ffffff?text=Meeting+Room',
-    'https://via.placeholder.com/300x200/F56C6C/ffffff?text=Group+Study'
-  ]
-  return images[room.id % images.length]
+  const url = room?.img || room?.image
+  if (!url) return defaultImages[room.id % defaultImages.length]
+  // 已是完整 http(s) 或已包含 /api 的相对路径，直接返回
+  if (url.startsWith('http')) return url
+  if (url.startsWith('/api/')) return url
+  // 兼容旧记录：/uploads/** 需要补齐 /api 前缀
+  if (url.startsWith('/uploads/')) return `/api${url}`
+  // 其它情况直接返回（如已是相对路径但由服务器统一处理）
+  return url
+}
+
+// 加载失败时切换到占位图
+const handleImageError = (e, room) => {
+  e.target.src = defaultImages[room.id % defaultImages.length]
 }
 
 /**

@@ -32,9 +32,9 @@
             </div>
           </template>
           
-          <div class="room-image">
-            <img :src="room.image || getDefaultImage(room.name)" :alt="room.name" />
-          </div>
+    <div class="room-image">
+      <img :src="room.img || room.image || getDefaultImage(room.name)" :alt="room.name" />
+    </div>
           
           <el-descriptions :column="2" border>
             <el-descriptions-item label="房间名称">{{ room.name }}</el-descriptions-item>
